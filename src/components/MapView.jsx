@@ -1,12 +1,15 @@
 'use client';
 import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { MapPinIcon, WhatsAppIcon, StarIcon, ShieldCheckIcon, SparklesIcon, XIcon } from './Icons';
 import { formatWhatsAppNumber, getBusinessWhatsAppMessage } from '../utils/phoneUtils';
 import { getRepresentativeImage, isOpenNow, getTrustStatus, canUseWhatsApp } from '../utils/businessUtils';
 import { trackWhatsAppClick } from '../utils/analyticsUtils';
+import { getMiniWebPath } from '../utils/slugUtils';
+import { isOptimizableImageUrl } from '../utils/seoData';
 
-export default function MapView({ businesses = [], onSelectDetail, onBackToGrid }) {
+export default function MapView({ businesses = [], onBackToGrid }) {
   const [selectedPin, setSelectedPin] = useState(businesses[0] || null);
   const cardListRef = useRef(null);
 
@@ -110,7 +113,14 @@ export default function MapView({ businesses = [], onSelectDetail, onBackToGrid 
                 >
                   {/* Thumbnail */}
                   <div className="relative w-14 h-14 rounded-lg overflow-hidden bg-slate-900 shrink-0">
-                    <img src={photo} alt={item.name} className="w-full h-full object-cover" />
+                    <Image
+                      src={photo}
+                      alt={item.name}
+                      fill
+                      sizes="56px"
+                      className="object-cover"
+                      unoptimized={!isOptimizableImageUrl(photo)}
+                    />
                   </div>
 
                   {/* Info */}
@@ -231,12 +241,12 @@ export default function MapView({ businesses = [], onSelectDetail, onBackToGrid 
               </div>
 
               <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  onClick={() => onSelectDetail(selectedPin)}
-                  className="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700 transition-colors text-center"
+                <Link
+                  href={getMiniWebPath(selectedPin)}
+                  className="w-full py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-700 transition-colors text-center flex items-center justify-center"
                 >
-                  Ver Ficha
-                </button>
+                  Ver Mini-Web
+                </Link>
                 <a
                   href={`https://wa.me/${formatWhatsAppNumber(selectedPin.whatsappNumber)}?text=${encodeURIComponent(getBusinessWhatsAppMessage(selectedPin))}`}
                   target="_blank"

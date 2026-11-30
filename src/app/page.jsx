@@ -1,48 +1,34 @@
-import { supabase } from '@/config/supabase';
+import Hero from '@/components/Hero';
 import HomePageContent from '@/components/HomePageContent';
-import { Suspense } from 'react';
+import {
+  SITE_URL,
+  HOME_BUSINESS_SELECT_COLUMNS,
+  buildHomeGraphSchema,
+  fetchAllActiveBusinesses,
+} from '@/utils/seoData';
 
-export const revalidate = 0; // Disable static caching for now, ensure fresh data
+// ISR de 5 minutos para mejor TTFB, caché en Vercel y Core Web Vitals
+export const revalidate = 300;
+
+export const metadata = {
+  alternates: {
+    canonical: SITE_URL,
+  },
+};
 
 export default async function Page() {
-  // SSR: Fetch businesses directly from Supabase on the server
-  const { data: businesses, error } = await supabase
-    .from('businesses')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Error fetching businesses on server:', error.message);
-  }
-
-  // Lógica de Vencimiento Automático y filtrado de fichas demo
-  const processedBusinesses = (businesses || [])
-    .filter(business => !/agroganadera del chaco/i.test(business.name || ''))
-    .map(business => {
-    // Si el local es de pago y tiene una fecha de vencimiento configurada...
-    if ((business.plan === 'pro' || business.plan === 'premium') && business.expires_at) {
-      const expirationDate = new Date(business.expires_at);
-      const now = new Date();
-      
-      // Si el día de hoy es MAYOR a la fecha de vencimiento, hacer downgrade automático
-      if (now > expirationDate) {
-        return {
-          ...business,
-          plan: 'free', // Bajar al plan gratuito
-          isVerified: false, // Quitar la palomita
-          instagram: '', // Ocultar redes
-          website: '',
-          gallery: [] // Ocultar fotos adicionales
-        };
-      }
-    }
-    return business;
-  });
+  const processedBusinesses = await fetchAllActiveBusinesses(HOME_BUSINESS_SELECT_COLUMNS);
+  const homeGraphSchema = buildHomeGraphSchema();
 
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#0B1120] flex items-center justify-center text-amber-400 font-bold">Cargando DirectorioPY...</div>}>
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeGraphSchema) }}
+      />
+      {/* Render 100% SSR sin Suspense bloqueante: H1 + tarjetas + enlaces /c/ en el HTML inicial */}
+      <Hero />
       <HomePageContent initialBusinesses={processedBusinesses} />
-    </Suspense>
+    </>
   );
 }
-

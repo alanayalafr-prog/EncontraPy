@@ -15,7 +15,7 @@ import {
   ShieldCheckIcon,
   FilterIcon
 } from './Icons';
-import { SERVICES, CITIES } from '../data/businesses';
+import { SERVICES, CITIES, PRICING_PLANS } from '../data/businesses';
 import { getRepresentativeImage } from '../utils/businessUtils';
 
 export default function ClaimModal({ isOpen, onClose, onSelectPlanForPayment, onAddBusiness, initialPlan = 'gratuito' }) {
@@ -131,10 +131,27 @@ export default function ClaimModal({ isOpen, onClose, onSelectPlanForPayment, on
         .replace(/^_+|_+$/g, '') || 'otra_ciudad';
     }
 
-    const cleanWhatsapp = formData.whatsapp ? formData.whatsapp.replace(/\D/g, '') : '595984043197';
-    const formattedWa = cleanWhatsapp.startsWith('595') ? cleanWhatsapp : `595${cleanWhatsapp.replace(/^0/, '')}`;
+    const cleanWhatsapp = formData.whatsapp ? formData.whatsapp.replace(/\D/g, '') : '';
+    if (cleanWhatsapp.length < 8) {
+      alert('Ingresá un número válido de WhatsApp de Paraguay (ej. 0981 123456).');
+      return;
+    }
+    const formattedWa = cleanWhatsapp.startsWith('595')
+      ? cleanWhatsapp
+      : `595${cleanWhatsapp.replace(/^0/, '')}`;
 
-    // Si es Plan Gratuito, se asigna obligatoriamente la imagen genérica según el servicio/rubro
+    const cleanZone = formData.zone.trim();
+    const cleanDesc = formData.description.trim();
+    if (cleanZone.length < 3) {
+      alert('Indicá el barrio, zona o dirección real de tu comercio.');
+      return;
+    }
+    if (cleanDesc.length < 30) {
+      alert('Escribí una descripción real de tus servicios (al menos 30 caracteres) para ayudar a tus clientes.');
+      return;
+    }
+
+    // Si es Plan Gratuito, se asigna la imagen contextual según el servicio/rubro
     const contextualGenericImage = getRepresentativeImage({
       category: formData.category,
       niche: finalNiche,
@@ -142,33 +159,33 @@ export default function ClaimModal({ isOpen, onClose, onSelectPlanForPayment, on
     });
     const mainImage = formData.plan === 'gratuito'
       ? contextualGenericImage
-      : (formData.imageUrl.trim() !== '' ? formData.imageUrl : contextualGenericImage);
+      : (formData.imageUrl.trim() !== '' ? formData.imageUrl.trim() : contextualGenericImage);
 
-    const validGallery = formData.galleryUrls.filter(url => url.trim() !== '');
-    const finalGallery = formData.plan !== 'gratuito' 
-      ? (validGallery.length > 0 ? validGallery : [mainImage, 'https://images.unsplash.com/photo-1544725176-7c40e5a71c5e?auto=format&fit=crop&w=800&q=80'])
+    const validGallery = formData.galleryUrls.map((url) => url.trim()).filter(Boolean);
+    const finalGallery = formData.plan !== 'gratuito'
+      ? (validGallery.length > 0 ? [mainImage, ...validGallery] : [mainImage])
       : [];
 
     const newBusinessObj = {
-      name: formData.name || 'Comercio Nuevo',
+      name: formData.name.trim(),
       category: formData.category,
       niche: finalNiche || 'Servicios Generales',
       city: finalCityId,
       cityName: finalCityName,
-      zone: formData.zone || 'Zona Centro',
-      address: formData.zone || 'Av. Principal del Comercio',
-      description: formData.description || 'Comercio registrado en DirectorioPY.',
-      phone: formData.phone || '+595 981 100 200',
+      zone: cleanZone,
+      address: cleanZone,
+      description: cleanDesc,
+      phone: formData.phone.trim() || `+${formattedWa}`,
       whatsappNumber: formattedWa,
-      whatsappDefaultMessage: `Hola ${formData.name || 'Comercio'}, los encontré en DirectorioPY. Me gustaría hacerles una consulta sobre sus servicios, por favor.`,
+      whatsappDefaultMessage: `Hola ${formData.name.trim()}, los encontré en DirectorioPY. Me gustaría hacerles una consulta sobre sus servicios, por favor.`,
       rating: 0,
       reviews: 0,
       isVerified: false,
       plan: formData.plan === 'gratuito' ? 'free' : formData.plan,
-      workingHours: formData.workingHours || 'Lun a Vie: 08:00 - 18:00',
+      workingHours: formData.workingHours.trim() || 'Consultar horario por WhatsApp',
       image: mainImage,
       gallery: finalGallery,
-      tags: [formData.category, finalCityId, 'nuevo'],
+      tags: [formData.category, finalCityId],
       instagram: formData.plan !== 'gratuito' ? formattedInstagram : '',
       website: formData.plan !== 'gratuito' ? formattedWebsite : ''
     };
@@ -187,51 +204,22 @@ export default function ClaimModal({ isOpen, onClose, onSelectPlanForPayment, on
     onSelectPlanForPayment(formData.plan, { ...formData, niche: finalNiche });
   };
 
-  const planFeatures = {
-    gratuito: {
-      name: 'Plan Gratuito (Gs. 0)',
-      color: 'border-slate-700 bg-slate-900/60',
-      badge: 'Inicial',
-      items: [
-        { text: 'Perfil básico con nombre y dirección', included: true },
-        { text: 'Enlace estándar a WhatsApp', included: true },
-        { text: 'Imagen genérica destacada según el rubro', included: true },
-        { text: 'Insignia de Comercio Verificado ✔️', included: false },
-        { text: 'Foto real de fachada/logo personalizada', included: false },
-        { text: 'Galería de fotos & Redes Sociales', included: false },
-        { text: 'Destacado en Portada Principal', included: false }
-      ]
-    },
-    pro: {
-      name: 'Plan Pro Mensual (Gs. 67.000/mes)',
-      color: 'border-blue-500/80 bg-blue-950/40',
-      badge: 'Más Popular 🚀',
-      items: [
-        { text: 'Todo lo del Plan Gratuito', included: true },
-        { text: 'Foto real de fachada/logo personalizada', included: true },
-        { text: 'Insignia de Comercio Verificado ✔️', included: true },
-        { text: 'Posicionamiento prioritario en búsquedas', included: true },
-        { text: 'Galería de fotos (hasta 3 imágenes)', included: true },
-        { text: 'Enlaces directos a Instagram, Facebook y Web', included: true },
-        { text: 'Destacado en Portada Principal', included: false }
-      ]
-    },
-    premium: {
-      name: 'Plan Premium Anual (Gs. 560.000/año)',
-      color: 'border-amber-400/80 bg-amber-950/30',
-      badge: 'Máximo Alcance 👑',
-      items: [
-        { text: 'Todo lo del Plan Pro Mensual', included: true },
-        { text: 'Foto real de fachada/logo personalizada', included: true },
-        { text: 'Destacado en Portada Principal (Spotlight VIP ⭐️)', included: true },
-        { text: 'Optimización SEO para Google (Schema.org)', included: true },
-        { text: 'Soporte directo y actualización prioritaria por WhatsApp', included: true },
-        { text: 'Ahorro del 30% respecto al pago mensual', included: true }
-      ]
-    }
+  const planStyleMap = {
+    gratuito: 'border-slate-700 bg-slate-900/60',
+    pro: 'border-blue-500/80 bg-blue-950/40',
+    pro_trimestral: 'border-amber-400/90 bg-[#15233D]',
+    premium: 'border-amber-400/70 bg-amber-950/30',
   };
 
-  const selectedPlanInfo = planFeatures[formData.plan];
+  const selectedPlanObj =
+    PRICING_PLANS.find((p) => p.id === formData.plan) || PRICING_PLANS[0];
+
+  const selectedPlanInfo = {
+    name: `${selectedPlanObj.name} (${selectedPlanObj.priceGs} ${selectedPlanObj.period})`,
+    color: planStyleMap[selectedPlanObj.id] || planStyleMap.gratuito,
+    badge: selectedPlanObj.badge,
+    items: selectedPlanObj.features.map((text) => ({ text, included: true })),
+  };
 
   return (
     <div className="modal-overlay animate-fadeIn" onClick={onClose}>
@@ -363,11 +351,13 @@ export default function ClaimModal({ isOpen, onClose, onSelectPlanForPayment, on
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-300">Barrio / Zona / Dirección</label>
+                    <label className="text-xs font-semibold text-slate-300">Barrio / Zona / Dirección *</label>
                     <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#1E293B] border border-[#27354D] focus-within:border-blue-500">
                       <MapPinIcon className="w-4 h-4 text-amber-400 shrink-0" />
                       <input
                         type="text"
+                        required
+                        minLength={3}
                         placeholder="Ej: Barrio Carmelitas / Ruta 6"
                         value={formData.zone}
                         onChange={(e) => setFormData({ ...formData, zone: e.target.value })}
@@ -479,10 +469,12 @@ export default function ClaimModal({ isOpen, onClose, onSelectPlanForPayment, on
 
                 {/* Brief Description */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">Descripción Breve de tus Servicios</label>
+                  <label className="text-xs font-semibold text-slate-300">Descripción de tus Servicios * (mínimo 30 caracteres)</label>
                   <textarea
-                    rows={2}
-                    placeholder="Contale a tus futuros clientes qué servicios ofrecés, experiencia, marcas o facilidades de pago..."
+                    rows={3}
+                    required
+                    minLength={30}
+                    placeholder="Contale a tus futuros clientes qué servicios ofrecés, zonas que cubrís, horarios o facilidades de pago..."
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     className="w-full p-3 rounded-xl bg-[#1E293B] border border-[#27354D] text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none leading-relaxed"
@@ -642,66 +634,41 @@ export default function ClaimModal({ isOpen, onClose, onSelectPlanForPayment, on
                   <span className="text-[10px] text-slate-400 font-semibold">Precios en Guaraníes (PYG)</span>
                 </div>
 
-                {/* Grid 3 Planes Selector */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3">
-                  
-                  {/* Plan Gratis */}
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, plan: 'gratuito' })}
-                    className={`p-4 rounded-2xl border text-center transition-all flex flex-col justify-between ${
-                      formData.plan === 'gratuito'
-                        ? 'bg-blue-950/80 border-blue-500 text-white font-bold ring-2 ring-blue-500/40 shadow-lg'
-                        : 'bg-[#1E293B] border-[#27354D] text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <div>
-                      <div className="text-xs font-bold text-slate-200">Plan Gratuito</div>
-                      <div className="text-lg font-black text-white mt-1">Gs. 0</div>
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-3 font-medium">Inicial Para Siempre</div>
-                  </button>
-
-                  {/* Plan Pro Mensual */}
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, plan: 'pro' })}
-                    className={`p-4 pt-5 rounded-2xl border text-center transition-all relative flex flex-col justify-between ${
-                      formData.plan === 'pro'
-                        ? 'bg-blue-900/90 border-blue-400 text-white font-bold ring-2 ring-blue-400/60 shadow-xl shadow-blue-500/20'
-                        : 'bg-[#1E293B] border-[#27354D] text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[9px] bg-blue-600 text-white px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider shadow z-10 whitespace-nowrap border border-blue-400">
-                      MÁS POPULAR
-                    </span>
-                    <div>
-                      <div className="text-xs font-bold text-blue-300 mt-1">Pro Mensual</div>
-                      <div className="text-lg font-black text-amber-400 mt-1">Gs. 67.000</div>
-                    </div>
-                    <div className="text-[10px] text-blue-200 mt-3 font-medium">/ mes (Sin permanencia)</div>
-                  </button>
-
-                  {/* Plan Premium Anual */}
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, plan: 'premium' })}
-                    className={`p-4 pt-5 rounded-2xl border text-center transition-all relative flex flex-col justify-between ${
-                      formData.plan === 'premium'
-                        ? 'bg-amber-950/80 border-amber-400 text-white font-bold ring-2 ring-amber-400/60 shadow-xl shadow-amber-500/20'
-                        : 'bg-[#1E293B] border-[#27354D] text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[9px] bg-amber-500 text-black px-2.5 py-0.5 rounded-full font-black uppercase tracking-wider shadow z-10 whitespace-nowrap border border-amber-400">
-                      🔥 RECOMENDADO
-                    </span>
-                    <div>
-                      <div className="text-xs font-bold text-amber-400 mt-1">Premium Anual</div>
-                      <div className="text-lg font-black text-amber-300 mt-1">Gs. 560.000</div>
-                    </div>
-                    <div className="text-[10px] text-amber-200/90 mt-3 font-medium">/ año (Portada VIP)</div>
-                  </button>
-
+                {/* Grid 4 Planes Selector (sincronizado con PRICING_PLANS) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3">
+                  {PRICING_PLANS.map((plan) => {
+                    const isSelected = formData.plan === plan.id;
+                    const isHighlighted = plan.id === 'pro_trimestral';
+                    return (
+                      <button
+                        key={plan.id}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, plan: plan.id })}
+                        className={`p-3.5 pt-4 rounded-2xl border text-center transition-all relative flex flex-col justify-between cursor-pointer ${
+                          isSelected
+                            ? isHighlighted
+                              ? 'bg-[#15233D] border-amber-400 text-white font-bold ring-2 ring-amber-400/60 shadow-xl shadow-amber-500/15'
+                              : 'bg-blue-950/80 border-blue-400 text-white font-bold ring-2 ring-blue-400/50 shadow-lg'
+                            : 'bg-[#1E293B] border-[#27354D] text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {isHighlighted && (
+                          <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 text-[9px] bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full font-black uppercase tracking-wider shadow z-10 whitespace-nowrap">
+                            🔥 MÁS ELEGIDO
+                          </span>
+                        )}
+                        <div>
+                          <div className={`text-[11px] font-bold mt-0.5 ${isHighlighted ? 'text-amber-300' : 'text-slate-200'}`}>
+                            {plan.name}
+                          </div>
+                          <div className={`text-base font-black mt-1 ${isHighlighted ? 'text-amber-400' : 'text-white'}`}>
+                            {plan.priceGs}
+                          </div>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-2 font-medium">{plan.period}</div>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {/* Breakdown de Beneficios */}

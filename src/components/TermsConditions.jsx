@@ -1,69 +1,94 @@
-'use client';
 import React from 'react';
 import { ShieldCheckIcon } from './Icons';
 import Link from 'next/link';
+import { BANK_TRANSFER_DETAILS } from '@/data/businesses';
 
 export default function TermsConditions() {
-
   return (
-    <div className="min-h-screen pt-24 pb-16 px-4 md:px-8 container-clean max-w-4xl mx-auto">
-      <Link href="/" className="text-amber-400 text-sm font-bold hover:underline mb-6 inline-block">
-        ← Volver al Inicio
-      </Link>
-      
-      <div className="glass-panel p-8 md:p-12 rounded-3xl space-y-8">
+    <main className="min-h-screen pt-10 pb-16 px-4 md:px-8 container-clean max-w-4xl mx-auto">
+      <nav aria-label="Ruta de navegación" className="mb-6 text-xs text-slate-400">
+        <ol className="flex items-center gap-1.5">
+          <li>
+            <Link href="/" className="text-amber-400 font-bold hover:underline">
+              Inicio
+            </Link>
+          </li>
+          <li aria-hidden="true">›</li>
+          <li aria-current="page" className="text-slate-300">
+            Términos y Condiciones
+          </li>
+        </ol>
+      </nav>
+
+      <div className="glass-panel p-6 sm:p-8 md:p-12 rounded-3xl space-y-8 bg-[#0B1120] border border-[#27354D]">
         <div className="flex items-center gap-3 border-b border-[#27354D] pb-6">
-          <ShieldCheckIcon className="w-10 h-10 text-amber-400" />
-          <h1 className="text-3xl md:text-4xl font-black text-white">Términos y Condiciones</h1>
+          <ShieldCheckIcon className="w-9 h-9 text-amber-400 shrink-0" />
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white">
+            Términos y Condiciones de Uso
+          </h1>
         </div>
 
         <div className="space-y-6 text-sm md:text-base text-slate-300 leading-relaxed">
           <p>
-            Bienvenido a <strong>DirectorioPY</strong>. Al acceder o utilizar nuestro sitio web, aceptas estar sujeto a los siguientes Términos y Condiciones. Si no estás de acuerdo con alguna parte de estos términos, no debes utilizar nuestro servicio.
+            Bienvenido a <strong>DirectorioPY</strong> (operado en la República del Paraguay bajo la titularidad de {BANK_TRANSFER_DETAILS.accountHolder}, RUC {BANK_TRANSFER_DETAILS.ruc}). Al acceder o utilizar este sitio web, aceptás los presentes Términos y Condiciones.
           </p>
 
-          <h2 className="text-xl font-bold text-white pt-4">1. Descripción del Servicio</h2>
+          <h2 className="text-xl font-bold text-white pt-4">1. Descripción del servicio</h2>
           <p>
-            DirectorioPY es una plataforma web que permite a los comercios, empresas y profesionales de Paraguay registrar y publicar información sobre sus servicios para que los usuarios puedan encontrarlos y contactarlos.
+            DirectorioPY es un directorio comercial y plataforma de Mini-Webs que facilita que usuarios en Paraguay encuentren comercios, empresas y profesionales locales y los contacten directamente por WhatsApp o teléfono sin intermediación ni comisiones por venta.
           </p>
 
-          <h2 className="text-xl font-bold text-white pt-4">2. Responsabilidad de la Información</h2>
+          <h2 className="text-xl font-bold text-white pt-4">2. Responsabilidad sobre la información</h2>
           <p>
-            Toda la información publicada en los perfiles de los comercios (incluyendo textos, imágenes, enlaces, y números de teléfono) es proporcionada por los propios negocios. <strong>DirectorioPY no se hace responsable</strong> de la veracidad, calidad, legalidad o seguridad de los servicios y productos ofrecidos por los comercios listados.
+            Los horarios, precios, fotografías, enlaces y servicios publicados corresponden a cada comercio listado. <strong>DirectorioPY no interviene en contrataciones ni transacciones</strong> entre clientes y comercios y no asume responsabilidad por la calidad, disponibilidad o cumplimiento de los servicios prestados por terceros.
           </p>
           <p>
-            Cualquier transacción o acuerdo realizado entre un usuario y un comercio encontrado en este directorio se realiza bajo el propio riesgo del usuario.
+            En el rubro de Salud Privada, la información publicada tiene carácter exclusivamente informativo de contacto y no constituye recomendación ni diagnóstico médico.
           </p>
 
-          <h2 className="text-xl font-bold text-white pt-4">3. Registro de Comercios y Planes</h2>
+          <h2 className="text-xl font-bold text-white pt-4">3. Registro de comercios, verificación y planes SIPAP</h2>
           <ul className="list-disc pl-6 space-y-2">
-            <li>Al registrar un comercio, garantizas que eres el propietario legítimo o un representante autorizado.</li>
-            <li><strong>Planes Gratuitos:</strong> Están sujetos a disponibilidad y no garantizan posicionamiento prioritario.</li>
-            <li><strong>Planes de Pago (Pro / Premium):</strong> Los pagos se realizan de manera anticipada. Los beneficios de estos planes se mantendrán activos mientras la suscripción esté vigente. No se realizarán reembolsos por períodos ya facturados y utilizados.</li>
-            <li>Nos reservamos el derecho de eliminar o suspender perfiles que contengan información falsa, ilegal, o que violen nuestros términos.</li>
+            <li>Al publicar o reclamar una ficha, declarás ser titular legítimo o representante autorizado del comercio.</li>
+            <li>
+              <strong>Plan Gratuito (Gs. 0):</strong> Permite listar tu comercio y contar con una Mini-Web inicial sin costo.
+            </li>
+            <li>
+              <strong>Planes de pago (Pro Mensual, Pro Trimestral y VIP Anual):</strong> Se abonan en Guaraníes mediante transferencia SIPAP. Los beneficios de visibilidad, galería y soporte se mantienen activos durante el período abonado. Consultá los precios actualizados en{' '}
+              <Link href="/publicar-comercio" className="text-amber-400 hover:underline font-semibold">
+                Publicar Comercio
+              </Link>
+              .
+            </li>
+            <li>
+              <strong>Insignia de Comercio Verificado:</strong> Requiere validación real por parte del equipo de DirectorioPY y puede ser revocada si se detectan datos falsos o denuncias fundadas.
+            </li>
+            <li>Nos reservamos el derecho de editar, suspender o retirar fichas que incluyan información falsa, engañosa o contraria a las leyes de la República del Paraguay.</li>
           </ul>
 
-          <h2 className="text-xl font-bold text-white pt-4">4. Propiedad Intelectual</h2>
+          <h2 className="text-xl font-bold text-white pt-4">4. Reseñas y contenido de usuarios</h2>
           <p>
-            El diseño, código fuente, logotipos y la base de datos del directorio son propiedad exclusiva de DirectorioPY. Los comercios retienen los derechos de autor de las imágenes y textos que suben a sus perfiles.
+            Las opiniones enviadas por visitantes deben reflejar experiencias reales y respetuosas. Nos reservamos el derecho de moderar o eliminar comentarios spam, ofensivos o fraudulentos.
           </p>
 
-          <h2 className="text-xl font-bold text-white pt-4">5. Modificaciones del Servicio</h2>
+          <h2 className="text-xl font-bold text-white pt-4">5. Propiedad intelectual y modificaciones</h2>
           <p>
-            DirectorioPY se reserva el derecho de modificar o discontinuar el servicio (o cualquier parte del mismo) en cualquier momento y sin previo aviso. También podemos actualizar estos Términos y Condiciones ocasionalmente.
+            El diseño, código fuente y marca de DirectorioPY pertenecen a su titular. Cada comercio conserva los derechos sobre las fotografías y logotipos propios que proporcione para su publicación. Podemos actualizar estos términos cuando resulte necesario.
           </p>
 
-          <h2 className="text-xl font-bold text-white pt-4">6. Contacto Legal</h2>
+          <h2 className="text-xl font-bold text-white pt-4">6. Jurisdicción y contacto legal</h2>
           <p>
-            Para consultas relacionadas con estos términos, puedes comunicarte con nosotros desde la sección de <Link href="/contacto" className="text-blue-400 hover:underline">Contacto</Link>.
+            Estos términos se rigen por las leyes de la República del Paraguay. Para consultas, reclamos o solicitudes de baja, comunicate mediante nuestra sección de{' '}
+            <Link href="/contacto" className="text-blue-400 hover:underline font-semibold">
+              Contacto
+            </Link>
+            .
           </p>
 
-          <div className="pt-8 text-xs text-slate-500">
-            Última actualización: Agosto 2026.
+          <div className="pt-6 border-t border-[#27354D] text-xs text-slate-500">
+            Última actualización: Noviembre 2026 · DirectorioPY (Paraguay).
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
-

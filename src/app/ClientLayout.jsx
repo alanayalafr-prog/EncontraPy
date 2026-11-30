@@ -25,7 +25,7 @@ export default function ClientLayout({ children }) {
     localStorage.setItem('theme', 'dark');
 
     const handleOpenPayment = (e) => {
-      const planId = e.detail || 'pro';
+      const planId = e.detail || 'pro_trimestral';
       setSelectedPlanForPayment(planId);
       setIsPricingModalOpen(true);
     };
@@ -98,12 +98,12 @@ export default function ClientLayout({ children }) {
       }
 
       if (existingMatch) {
-        // ACTUALIZAR el registro existente sin duplicarlo
+        // Actualizar datos sin auto-asignar isVerified (la verificación requiere revisión del equipo)
         const updatedPayload = {
           ...newBusinessObj,
-          reviews: Math.max(existingMatch.reviews || 0, newBusinessObj.reviews || 1),
-          rating: existingMatch.rating && existingMatch.rating > 0 ? existingMatch.rating : newBusinessObj.rating,
-          isVerified: true, // Al ser reclamado o registrado por el dueño, queda verificado
+          reviews: existingMatch.reviews || 0,
+          rating: existingMatch.rating && existingMatch.rating > 0 ? existingMatch.rating : 0,
+          isVerified: Boolean(existingMatch.isVerified),
         };
 
         const { error: updateError } = await supabase
@@ -115,18 +115,23 @@ export default function ClientLayout({ children }) {
           console.error('Error actualizando negocio existente en Supabase:', updateError);
           alert('Hubo un error al actualizar los datos del negocio.');
         } else {
-          alert(`¡Perfil de "${newBusinessObj.name}" actualizado y verificado con éxito! Se sincronizaron los datos con tu ficha existente.`);
+          alert(
+            `¡Datos de "${newBusinessObj.name}" actualizados con éxito! Para obtener o renovar la insignia de Comercio Verificado, escribinos a nuestro WhatsApp de soporte.`
+          );
           setIsAddModalOpen(false);
           window.location.reload();
         }
       } else {
-        // INSERTAR como nuevo comercio
-        const { error: insertError } = await supabase.from('businesses').insert([newBusinessObj]);
+        // Insertar nuevo comercio como pendiente de verificación humana
+        const { error: insertError } = await supabase
+          .from('businesses')
+          .insert([{ ...newBusinessObj, isVerified: false, reviews: 0, rating: 0 }]);
+
         if (insertError) {
           console.error('Error insertando negocio en Supabase:', insertError);
-          alert('Hubo un error al registrar el negocio. Revisa la consola.');
+          alert('Hubo un error al registrar el negocio. Intentá nuevamente.');
         } else {
-          alert('¡Negocio registrado exitosamente! Ya está en vivo en el directorio.');
+          alert('¡Negocio registrado exitosamente! Ya está visible en el directorio.');
           setIsAddModalOpen(false);
           window.location.reload();
         }
@@ -147,20 +152,12 @@ export default function ClientLayout({ children }) {
           theme={theme}
           toggleTheme={toggleTheme}
           onOpenAddModal={() => handleOpenAddModal('gratuito')}
-          onOpenPricingModal={() => {
-            document.getElementById('planes-sipap')?.scrollIntoView({ behavior: 'smooth' });
-          }}
         />
       )}
 
       {children}
 
-      {showHeaderFooter && (
-        <Footer
-          onSelectCategory={() => {}} // Will be handled on the index page via state or query params later
-          onSelectCity={() => {}}
-        />
-      )}
+      {showHeaderFooter && <Footer />}
 
       <CookieBanner />
       <Analytics />

@@ -1,80 +1,86 @@
 import React from 'react';
 import { ShieldCheckIcon } from './Icons';
 import Link from 'next/link';
+import { BANK_TRANSFER_DETAILS } from '@/data/businesses';
 
 export default function PrivacyPolicy() {
-
   return (
-    <div className="min-h-screen pt-24 pb-16 px-4 md:px-8 container-clean max-w-4xl mx-auto">
-      <Link href="/" className="text-amber-400 text-sm font-bold hover:underline mb-6 inline-block">
-        ← Volver al Inicio
-      </Link>
-      
-      <div className="glass-panel p-8 md:p-12 rounded-3xl space-y-8">
+    <main className="min-h-screen pt-10 pb-16 px-4 md:px-8 container-clean max-w-4xl mx-auto">
+      <nav aria-label="Ruta de navegación" className="mb-6 text-xs text-slate-400">
+        <ol className="flex items-center gap-1.5">
+          <li>
+            <Link href="/" className="text-amber-400 font-bold hover:underline">
+              Inicio
+            </Link>
+          </li>
+          <li aria-hidden="true">›</li>
+          <li aria-current="page" className="text-slate-300">
+            Política de Privacidad
+          </li>
+        </ol>
+      </nav>
+
+      <div className="glass-panel p-6 sm:p-8 md:p-12 rounded-3xl space-y-8 bg-[#0B1120] border border-[#27354D]">
         <div className="flex items-center gap-3 border-b border-[#27354D] pb-6">
-          <ShieldCheckIcon className="w-10 h-10 text-blue-400" />
-          <h1 className="text-3xl md:text-4xl font-black text-white">Política de Privacidad</h1>
+          <ShieldCheckIcon className="w-9 h-9 text-blue-400 shrink-0" />
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white">
+            Política de Privacidad
+          </h1>
         </div>
 
         <div className="space-y-6 text-sm md:text-base text-slate-300 leading-relaxed">
           <p>
-            En <strong>DirectorioPY</strong> (en adelante, "nosotros", "nuestro" o "el Sitio"), respetamos tu privacidad y estamos comprometidos a proteger la información personal que puedas compartir con nosotros. Esta Política de Privacidad explica cómo recopilamos, utilizamos y compartimos información sobre ti cuando visitas nuestra plataforma.
+            En <strong>DirectorioPY</strong> (operado en la República del Paraguay bajo la titularidad de {BANK_TRANSFER_DETAILS.accountHolder}, RUC {BANK_TRANSFER_DETAILS.ruc}), respetamos tu privacidad y protegemos la información que compartís al utilizar nuestra plataforma. Esta Política de Privacidad explica qué datos recopilamos, cómo los usamos y cómo podés actualizarlos o eliminarlos.
           </p>
 
           <h2 className="text-xl font-bold text-white pt-4">1. Información que recopilamos</h2>
           <p>
-            Al registrar un comercio en nuestro directorio, recopilamos información proporcionada voluntariamente, como nombre comercial, dirección, número de teléfono (WhatsApp), imágenes y enlaces de redes sociales. Esta información se publica en nuestro sitio web con el propósito explícito de que el público contacte a los comercios.
+            Al registrar o reclamar un comercio en nuestro directorio, recopilamos los datos comerciales proporcionados voluntariamente: nombre del comercio, categoría, ciudad, dirección o zona, horarios, teléfono/WhatsApp, fotografías y enlaces a redes sociales o sitio web. Esta información comercial se publica con el objetivo explícito de que clientes potenciales puedan contactarte directamente.
           </p>
           <p>
-            Para los visitantes generales del sitio, podemos recopilar automáticamente información no identificable personalmente, como el tipo de navegador, dirección IP, tiempo de visita y páginas consultadas, a través de herramientas de analítica y cookies.
+            Para los visitantes generales, recopilamos métricas agregadas de navegación y rendimiento (por ejemplo, páginas visitadas o clics en enlaces de contacto) mediante analítica técnica, sin vender datos personales a terceros.
           </p>
 
-          <h2 className="text-xl font-bold text-white pt-4">2. Uso de Cookies y Publicidad (Google AdSense)</h2>
+          <h2 className="text-xl font-bold text-white pt-4">2. Cookies y analítica</h2>
           <p>
-            Utilizamos <strong>cookies</strong> para mejorar tu experiencia, analizar nuestro tráfico y personalizar el contenido y los anuncios.
+            Utilizamos cookies y almacenamiento local del navegador para recordar preferencias de interfaz (como la aceptación del aviso de cookies) y medir el rendimiento técnico del sitio. En caso de habilitar redes publicitarias de terceros en el futuro, esta política será actualizada con los enlaces correspondientes de gestión de preferencias.
           </p>
-          <ul className="list-disc pl-6 space-y-2">
-            <li>
-              Terceros proveedores, incluido <strong>Google</strong>, utilizan cookies para mostrar anuncios relevantes basándose en las visitas anteriores de un usuario a nuestro sitio web o a otros sitios en Internet.
-            </li>
-            <li>
-              El uso de la <strong>cookie de publicidad de Google (DoubleClick)</strong> permite a Google y a sus socios mostrar anuncios basados en tu visita a este sitio y/u otros sitios de Internet.
-            </li>
-            <li>
-              Los usuarios pueden inhabilitar la publicidad personalizada. Para ello, deberán acceder a <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Configuración de anuncios de Google</a> o a <a href="http://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">www.aboutads.info</a>.
-            </li>
-          </ul>
 
           <h2 className="text-xl font-bold text-white pt-4">3. Cómo utilizamos tu información</h2>
-          <p>
-            Utilizamos los datos proporcionados para:
-          </p>
           <ul className="list-disc pl-6 space-y-2">
-            <li>Publicar y mantener el perfil de tu comercio en nuestro directorio local.</li>
-            <li>Mejorar el rendimiento del sitio y optimizar la experiencia de usuario.</li>
-            <li>Mostrar anuncios personalizados a través de redes publicitarias como Google AdSense.</li>
+            <li>Publicar y mantener visible la ficha o Mini-Web de tu comercio en DirectorioPY.</li>
+            <li>Verificar la autenticidad del comercio cuando solicitás la insignia de Comercio Verificado o la activación de un plan SIPAP.</li>
+            <li>Mejorar la velocidad, seguridad y precisión de las búsquedas locales en Paraguay.</li>
           </ul>
 
-          <h2 className="text-xl font-bold text-white pt-4">4. Retención y eliminación de datos</h2>
+          <h2 className="text-xl font-bold text-white pt-4">4. Rectificación, actualización y eliminación de datos</h2>
           <p>
-            Los comercios pueden solicitar en cualquier momento la modificación, actualización o eliminación completa de su información enviando un mensaje directo a nuestro equipo de soporte vía WhatsApp.
+            Cualquier titular de un comercio o usuario puede solicitar en todo momento la modificación, actualización o eliminación definitiva de su ficha o información de contacto escribiéndonos a través de nuestra página de{' '}
+            <Link href="/contacto" className="text-blue-400 hover:underline font-semibold">
+              Contacto y Soporte
+            </Link>
+            .
           </p>
 
           <h2 className="text-xl font-bold text-white pt-4">5. Enlaces a sitios de terceros</h2>
           <p>
-            Nuestro directorio contiene enlaces a sitios externos, como redes sociales de comercios o sitios web oficiales. No nos hacemos responsables de las prácticas de privacidad ni del contenido de esos sitios externos. Recomendamos leer sus respectivas políticas.
+            Nuestro directorio incluye enlaces hacia WhatsApp, Google Maps, Instagram, Facebook y sitios web oficiales de cada comercio. DirectorioPY no controla las políticas de privacidad de esos servicios externos.
           </p>
 
-          <h2 className="text-xl font-bold text-white pt-4">6. Contacto</h2>
+          <h2 className="text-xl font-bold text-white pt-4">6. Legislación aplicable y contacto</h2>
           <p>
-            Si tienes alguna pregunta sobre esta Política de Privacidad, puedes ponerte en contacto con nosotros a través de nuestro <Link href="/contacto" className="text-blue-400 hover:underline">formulario de contacto o WhatsApp</Link>.
+            Esta política se rige por las leyes vigentes de la República del Paraguay. Si tenés consultas sobre privacidad o protección de datos, escribinos mediante nuestro{' '}
+            <Link href="/contacto" className="text-blue-400 hover:underline font-semibold">
+              formulario de contacto o WhatsApp oficial
+            </Link>
+            .
           </p>
 
-          <div className="pt-8 text-xs text-slate-500">
-            Última actualización: Agosto 2026.
+          <div className="pt-6 border-t border-[#27354D] text-xs text-slate-500">
+            Última actualización: Noviembre 2026 · DirectorioPY (Paraguay).
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

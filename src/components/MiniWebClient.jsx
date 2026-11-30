@@ -28,11 +28,20 @@ import {
   getTrustStatus,
 } from '../utils/businessUtils';
 import { trackWhatsAppClick, trackProfileView } from '../utils/analyticsUtils';
-import { getHumanBusinessName, getMiniWebUrl } from '../utils/slugUtils';
+import { getHumanBusinessName, getMiniWebPath, getMiniWebUrl } from '../utils/slugUtils';
+import { getCleanBusinessDescription, isOptimizableImageUrl } from '../utils/seoData';
 
 const SUPPORT_WHATSAPP = '595984043197';
 
-export default function MiniWebClient({ business, reviews = [], isSample = false }) {
+export default function MiniWebClient({
+  business,
+  reviews = [],
+  relatedBusinesses = [],
+  categoryLabel = 'Comercios',
+  categoryHref = '/',
+  cityHref = null,
+  isSample = false,
+}) {
   const defaultPhoto = getRepresentativeImage(business);
   const [activeImage, setActiveImage] = useState(defaultPhoto);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -43,6 +52,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
   const [reviewRating, setReviewRating] = useState(5);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState(false);
+  const [reviewError, setReviewError] = useState('');
   const [localReviews, setLocalReviews] = useState(reviews);
 
   useEffect(() => {
@@ -54,6 +64,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
   if (!business) return null;
 
   const displayName = getHumanBusinessName(business.name);
+  const cleanDescription = getCleanBusinessDescription(business);
   const cleanMiniWebUrl = getMiniWebUrl(business);
   const waNumber = formatWhatsAppNumber(business.whatsappNumber || business.phone);
   const defaultMessage = getBusinessWhatsAppMessage(business);
@@ -63,7 +74,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
   const mapsUrl =
     business.googleMapsUrl ||
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      `${business.name} ${business.address || ''} ${business.cityName || ''} Paraguay`
+      `${displayName} ${business.address || ''} ${business.cityName || ''} Paraguay`
     )}`;
 
   const trust = getTrustStatus(business);
@@ -106,7 +117,6 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
     }
   };
 
-  // Genera y descarga un archivo .vcf (vCard) para guardar el comercio directo en el celular
   const handleSaveContact = () => {
     const tel = business.phone || (waNumber ? `+${waNumber}` : '');
     const vcardLines = [
@@ -146,25 +156,51 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
     );
   };
 
+  const reportUrl = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(
+    `Hola DirectorioPY, quiero reportar un error o sugerir una corrección en la ficha de "${displayName}" (${cleanMiniWebUrl}).`
+  )}`;
+
+  const claimUrl = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(
+    `Hola DirectorioPY, soy titular de "${displayName}" (${cleanMiniWebUrl}) y quiero reclamar o actualizar mi ficha y solicitar verificación.`
+  )}`;
+
   const handleSubmitReview = async (e) => {
     e.preventDefault();
-    if (!reviewName.trim() || !reviewComment.trim()) return;
+    setReviewError('');
+    const trimmedName = reviewName.trim();
+    const trimmedComment = reviewComment.trim();
+    if (trimmedName.length < 2 || trimmedComment.length < 8) {
+      setReviewError('Escribí tu nombre y un comentario breve (al menos 8 caracteres).');
+      return;
+    }
+
+    const storageKey = `dpy_review_${business.id}`;
+    if (typeof window !== 'undefined' && window.localStorage.getItem(storageKey)) {
+      setReviewError('Ya enviaste una opinión reciente para este comercio desde este dispositivo.');
+      return;
+    }
+
     setIsSubmittingReview(true);
     try {
       const payload = {
         business_id: business.id,
-        user_name: reviewName.trim(),
+        user_name: trimmedName,
         rating: reviewRating,
-        comment: reviewComment.trim(),
+        comment: trimmedComment,
       };
-      const { data } = await supabase.from('reviews').insert([payload]).select();
+      const { data, error } = await supabase.from('reviews').insert([payload]).select();
+      if (error) throw error;
       const inserted = data?.[0] || { ...payload, id: Date.now() };
       setLocalReviews((prev) => [inserted, ...prev]);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(storageKey, String(Date.now()));
+      }
       setReviewSuccess(true);
       setReviewName('');
       setReviewComment('');
     } catch (err) {
       console.error('Error enviando reseña:', err);
+      setReviewError('No pudimos publicar tu opinión en este momento. Intentá más tarde.');
     } finally {
       setIsSubmittingReview(false);
     }
@@ -191,24 +227,52 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
       )}
 
       {/* Contenedor principal centrado estilo Mini-Web / Link-in-Bio */}
-      <main className="max-w-lg mx-auto sm:pt-6 sm:px-4">
+      <main className="max-w-lg mx-auto pt-3 sm:pt-5 sm:px-4">
+        {/* Breadcrumb semántico discreto para SEO y navegación */}
+        <nav aria-label="Ruta de navegación" className="px-4 sm:px-1 pb-2.5 text-[11px] text-slate-400">
+          <ol className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap scrollbar-none">
+            <li>
+              <Link href="/" className="hover:text-amber-400 transition-colors font-semibold">
+                Inicio
+              </Link>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li>
+              <Link href={categoryHref} className="hover:text-amber-400 transition-colors">
+                {categoryLabel}
+              </Link>
+            </li>
+            {cityHref && business.cityName && (
+              <>
+                <li aria-hidden="true">›</li>
+                <li>
+                  <Link href={cityHref} className="hover:text-amber-400 transition-colors">
+                    {business.cityName}
+                  </Link>
+                </li>
+              </>
+            )}
+            <li aria-hidden="true">›</li>
+            <li aria-current="page" className="text-slate-300 truncate max-w-[160px]">
+              {displayName}
+            </li>
+          </ol>
+        </nav>
+
         <div className="bg-[#0B1120] sm:rounded-3xl sm:border sm:border-[#27354D] sm:shadow-2xl overflow-hidden">
           {/* 1. PORTADA + IDENTIDAD */}
           <div className="relative h-56 sm:h-64 w-full bg-slate-900 overflow-hidden">
             <Image
               src={activeImage}
-              alt={displayName}
+              alt={`${displayName} — ${categoryLabel} en ${business.cityName || 'Paraguay'}`}
               fill
-              priority
+              preload={true}
+              sizes="(max-width: 640px) 100vw, 512px"
               className="object-cover"
-              unoptimized={
-                typeof activeImage === 'string' &&
-                (activeImage.startsWith('http') || activeImage.startsWith('data:'))
-              }
+              unoptimized={!isOptimizableImageUrl(activeImage)}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/45 to-black/25" />
 
-            {/* Botón compartir flotante arriba a la derecha */}
             <button
               onClick={handleShare}
               className="absolute top-3.5 right-3.5 z-20 px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md text-white text-xs font-semibold border border-white/15 flex items-center gap-1.5 cursor-pointer transition-colors"
@@ -227,7 +291,6 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
               )}
             </button>
 
-            {/* Estado Abierto / Cerrado flotante arriba a la izquierda */}
             <div className="absolute top-3.5 left-3.5 z-20">
               {isOpen ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold backdrop-blur-md shadow">
@@ -246,9 +309,12 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
           {/* Bloque de Identidad */}
           <div className="px-5 -mt-10 relative z-20 text-center space-y-2.5">
             <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
-              <span className="px-3 py-0.5 rounded-full bg-blue-600/90 text-white text-[11px] font-bold shadow">
-                {business.niche || business.categoryLabel || 'Comercio Local'}
-              </span>
+              <Link
+                href={categoryHref}
+                className="px-3 py-0.5 rounded-full bg-blue-600/90 hover:bg-blue-500 text-white text-[11px] font-bold shadow transition-colors"
+              >
+                {business.niche || categoryLabel}
+              </Link>
               {isVerified && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-950/90 border border-emerald-500/40 text-emerald-400 text-[11px] font-bold">
                   <ShieldCheckIcon className="w-3.5 h-3.5" />
@@ -264,7 +330,13 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-300">
               <span className="inline-flex items-center gap-1">
                 <MapPinIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                <span className="font-semibold">{business.cityName || 'Paraguay'}</span>
+                {cityHref ? (
+                  <Link href={cityHref} className="font-semibold hover:text-amber-400 transition-colors">
+                    {business.cityName || 'Paraguay'}
+                  </Link>
+                ) : (
+                  <span className="font-semibold">{business.cityName || 'Paraguay'}</span>
+                )}
                 {business.zone && <span className="text-slate-400">• {business.zone}</span>}
               </span>
 
@@ -293,7 +365,6 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
               </a>
             )}
 
-            {/* Fila de acciones rápidas */}
             <div className="grid grid-cols-3 gap-2.5">
               <a
                 href={mapsUrl}
@@ -347,15 +418,11 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
             {/* Horarios */}
             <div className="p-4 rounded-2xl bg-[#151F32] border border-[#27354D] space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
+                <h2 className="text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
                   <ClockIcon className="w-4 h-4" />
                   <span>Horarios de Atención</span>
-                </span>
-                <span
-                  className={`text-[11px] font-bold ${
-                    isOpen ? 'text-emerald-400' : 'text-slate-400'
-                  }`}
-                >
+                </h2>
+                <span className={`text-[11px] font-bold ${isOpen ? 'text-emerald-400' : 'text-slate-400'}`}>
                   {openStatusLabel}
                 </span>
               </div>
@@ -371,8 +438,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
                 <span>Servicios e Información</span>
               </h2>
               <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-line">
-                {business.description ||
-                  `${displayName} en ${business.cityName || 'Paraguay'}. Atención directa y personalizada por WhatsApp.`}
+                {cleanDescription}
               </p>
               {tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
@@ -392,10 +458,10 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
             {galleryImages.length > 1 && (
               <div className="p-4 rounded-2xl bg-[#151F32] border border-[#27354D] space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4" />
                     <span>Galería ({galleryImages.length})</span>
-                  </span>
+                  </h2>
                   <span className="text-[10px] text-slate-400">Tocá para ampliar</span>
                 </div>
                 <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
@@ -415,10 +481,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
                         fill
                         sizes="96px"
                         className="object-cover"
-                        unoptimized={
-                          typeof img === 'string' &&
-                          (img.startsWith('http') || img.startsWith('data:'))
-                        }
+                        unoptimized={!isOptimizableImageUrl(img)}
                       />
                     </button>
                   ))}
@@ -426,7 +489,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
               </div>
             )}
 
-            {/* Redes Sociales y Web (Estilo Link-in-Bio) */}
+            {/* Redes Sociales y Web */}
             {(business.instagram || business.facebook || business.website) && (
               <div className="space-y-2">
                 {business.instagram && (
@@ -487,10 +550,10 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
             {/* Ubicación y Mapa */}
             <div className="p-4 rounded-2xl bg-[#151F32] border border-[#27354D] space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <h2 className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                   <MapPinIcon className="w-4 h-4" />
                   <span>Ubicación</span>
-                </span>
+                </h2>
                 <a
                   href={mapsUrl}
                   target="_blank"
@@ -510,7 +573,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
                   style={{ border: 0 }}
                   loading="lazy"
                   src={`https://maps.google.com/maps?q=${encodeURIComponent(
-                    `${business.name} ${business.address || ''} ${business.cityName || 'Paraguay'}`
+                    `${displayName} ${business.address || ''} ${business.cityName || 'Paraguay'}`
                   )}&output=embed`}
                   title={`Mapa de ${displayName}`}
                 />
@@ -548,6 +611,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
                           className={`text-lg cursor-pointer ${
                             reviewRating >= star ? 'text-amber-400' : 'text-slate-600'
                           }`}
+                          aria-label={`Calificar con ${star} estrellas`}
                         >
                           ★
                         </button>
@@ -557,6 +621,7 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
                   <input
                     type="text"
                     required
+                    minLength={2}
                     placeholder="Tu nombre"
                     value={reviewName}
                     onChange={(e) => setReviewName(e.target.value)}
@@ -565,24 +630,28 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
                   <textarea
                     rows={2}
                     required
+                    minLength={8}
                     placeholder="Contá cómo fue tu experiencia..."
                     value={reviewComment}
                     onChange={(e) => setReviewComment(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-[#151F32] border border-[#27354D] text-xs text-white focus:border-blue-500 outline-none"
                   />
+                  {reviewError && (
+                    <p className="text-[11px] text-amber-300 font-medium">{reviewError}</p>
+                  )}
                   <button
                     type="submit"
                     disabled={isSubmittingReview}
                     className="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
-                    {isSubmittingReview ? 'Publicando...' : 'Publicar opinión'}
+                    {isSubmittingReview ? 'Enviando...' : 'Publicar opinión'}
                   </button>
                 </form>
               )}
 
               {reviewSuccess && (
                 <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/30 text-emerald-300 text-xs text-center font-semibold">
-                  ¡Gracias por compartir tu opinión!
+                  ¡Gracias! Tu opinión fue registrada y está sujeta a moderación comunitaria.
                 </div>
               )}
 
@@ -611,6 +680,65 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
               )}
             </div>
 
+            {/* Comercios relacionados (Enlazado interno horizontal) */}
+            {Array.isArray(relatedBusinesses) && relatedBusinesses.length > 0 && (
+              <section className="p-4 rounded-2xl bg-[#151F32] border border-[#27354D] space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+                    Más en {categoryLabel}
+                  </h2>
+                  <Link
+                    href={categoryHref}
+                    className="text-[11px] font-semibold text-amber-400 hover:underline"
+                  >
+                    Ver todos →
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {relatedBusinesses.map((rel) => {
+                    const relName = getHumanBusinessName(rel.name);
+                    return (
+                      <Link
+                        key={rel.id}
+                        href={getMiniWebPath(rel)}
+                        className="p-3 rounded-xl bg-[#0B1120] hover:bg-[#121C32] border border-[#27354D] hover:border-blue-500/50 transition-colors block space-y-1"
+                      >
+                        <div className="text-xs font-bold text-white line-clamp-1">{relName}</div>
+                        <div className="text-[11px] text-slate-400 truncate">
+                          📍 {rel.cityName || 'Paraguay'}
+                          {rel.zone ? ` • ${rel.zone}` : ''}
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Reclamar ficha o reportar error (portado de la vista clásica) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1 text-[11px] text-slate-400">
+              {!isVerified ? (
+                <a
+                  href={claimUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400 hover:underline font-semibold"
+                >
+                  ¿Sos el dueño? Reclamá o verificá esta ficha →
+                </a>
+              ) : (
+                <span className="text-emerald-400/90 font-medium">Ficha verificada en DirectorioPY</span>
+              )}
+              <a
+                href={reportUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-slate-400 hover:text-slate-200 underline"
+              >
+                Reportar error
+              </a>
+            </div>
+
             {/* Tarjeta de cierre SOLO en modo muestra (?muestra=1) */}
             {isSample && (
               <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-500/15 via-[#151F32] to-blue-950/40 border border-amber-400/50 space-y-3 text-center">
@@ -633,23 +761,47 @@ export default function MiniWebClient({ business, reviews = [], isSample = false
             )}
           </div>
 
-          {/* 4. PIE DISCRETO Y VIRAL */}
-          <footer className="px-5 py-5 border-t border-[#27354D]/70 bg-[#080E1B] text-center space-y-2">
+          {/* 4. PIE DISCRETO Y ENLAZADO HACIA LANDING B2B E INSTITUCIONALES */}
+          <footer className="px-5 py-5 border-t border-[#27354D]/70 bg-[#080E1B] text-center space-y-2.5">
             <p className="text-[11px] text-slate-400">
               Mini-Web creada con{' '}
-              <Link
-                href="/"
-                className="text-blue-400 hover:text-blue-300 font-bold hover:underline"
-              >
+              <Link href="/" className="text-blue-400 hover:text-blue-300 font-bold hover:underline">
                 DirectorioPY 🇵🇾
               </Link>
             </p>
-            <Link
-              href="/#planes-sipap"
-              className="inline-block text-[11px] font-semibold text-slate-300 hover:text-amber-400 transition-colors"
-            >
-              ¿Tenés un negocio? Creá tu Mini-Web para Instagram y WhatsApp →
-            </Link>
+            <div>
+              <Link
+                href="/publicar-comercio"
+                className="inline-block text-[11px] font-semibold text-amber-300 hover:text-amber-200 transition-colors hover:underline"
+              >
+                ¿Tenés un negocio? Creá tu Mini-Web para Instagram y WhatsApp →
+              </Link>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-slate-500 pt-1">
+              <Link href={categoryHref} className="hover:text-slate-300">
+                {categoryLabel}
+              </Link>
+              {cityHref && business.cityName && (
+                <>
+                  <span>·</span>
+                  <Link href={cityHref} className="hover:text-slate-300">
+                    {business.cityName}
+                  </Link>
+                </>
+              )}
+              <span>·</span>
+              <Link href="/contacto" className="hover:text-slate-300">
+                Contacto
+              </Link>
+              <span>·</span>
+              <Link href="/privacidad" className="hover:text-slate-300">
+                Privacidad
+              </Link>
+              <span>·</span>
+              <Link href="/terminos" className="hover:text-slate-300">
+                Términos
+              </Link>
+            </div>
           </footer>
         </div>
       </main>

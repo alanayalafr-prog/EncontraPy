@@ -39,6 +39,7 @@ Si les gusta, me avisan y la dejamos lista con su logo y fotos.`
 export default function AdminDashboard() {
   const [password, setPassword] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecking, setAuthChecking] = useState(false);
   const [businesses, setBusinesses] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -55,21 +56,43 @@ export default function AdminDashboard() {
   const [copiedBusinessId, setCopiedBusinessId] = useState(null);
 
   useEffect(() => {
+    fetch('/api/admin/auth')
+      .then((res) => (res.ok ? res.json() : { authenticated: false }))
+      .then((data) => {
+        if (data?.authenticated) setIsAuthenticated(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (isAuthenticated) {
       setLoading(true);
-      supabase.from('businesses').select('*').order('created_at', { ascending: false }).then(({ data, error }) => {
+      supabase.from('businesses').select('*').order('created_at', { ascending: false }).then(({ data }) => {
         setLoading(false);
         if (data) setBusinesses(data);
       });
     }
   }, [isAuthenticated]);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (password === 'Ventas238899') {
-      setIsAuthenticated(true);
-    } else {
-      alert('Contraseña incorrecta');
+    setAuthChecking(true);
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) {
+        setIsAuthenticated(true);
+        setPassword('');
+      } else {
+        alert('Contraseña incorrecta');
+      }
+    } catch {
+      alert('No se pudo validar la sesión. Intentá nuevamente.');
+    } finally {
+      setAuthChecking(false);
     }
   };
 
@@ -98,7 +121,14 @@ export default function AdminDashboard() {
     return businesses.filter(b => {
       // Plan filter
       if (selectedPlan === 'free' && b.plan !== 'free' && b.plan !== 'gratis') return false;
-      if (selectedPlan === 'premium' && b.plan !== 'pro' && b.plan !== 'premium') return false;
+      if (
+        selectedPlan === 'premium' &&
+        b.plan !== 'pro' &&
+        b.plan !== 'pro_trimestral' &&
+        b.plan !== 'premium'
+      ) {
+        return false;
+      }
 
       // Niche / Rubro filter
       if (selectedNiche !== 'todos') {

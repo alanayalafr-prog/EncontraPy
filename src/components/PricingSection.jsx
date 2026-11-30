@@ -192,14 +192,14 @@ export default function PricingSection({ onOpenPaymentModal }) {
                 <CreditCardIcon className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                <h3 className="font-bold text-white text-sm sm:text-base flex items-center gap-2">
                   <span>Información Bancaria para Transferencia SIPAP</span>
                   <span className="hidden sm:inline text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-500/40 px-2 py-0.5 rounded font-bold">
                     PAGO SEGURO
                   </span>
-                </h4>
+                </h3>
                 <p className="text-xs text-slate-400">
-                  {showBankDetails ? 'Haz clic para ocultar datos bancarios' : 'Haz clic para desplegar los datos y alias SIPAP en Guaraníes'}
+                  {showBankDetails ? 'Hacé clic para ocultar datos bancarios' : 'Hacé clic para desplegar los datos y alias SIPAP en Guaraníes'}
                 </p>
               </div>
             </div>

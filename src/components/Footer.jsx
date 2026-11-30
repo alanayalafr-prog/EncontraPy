@@ -1,85 +1,106 @@
 import React from 'react';
 import Link from 'next/link';
-import { WhatsAppIcon, SparklesIcon, MapPinIcon, TractorIcon, ShieldCheckIcon, ParaguayFlagIcon } from './Icons';
+import { WhatsAppIcon, MapPinIcon, TractorIcon, ShieldCheckIcon, ParaguayFlagIcon } from './Icons';
 
-export default function Footer({ onSelectCategory, onSelectCity }) {
+export default function Footer() {
   return (
     <footer className="border-t border-[#27354D] bg-[#0F172A] pt-12 pb-10" style={{ marginTop: '24px' }}>
       <div className="container-clean space-y-10">
-        
         {/* Main Columns */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12">
-          
           {/* Column 1: Brand */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2.5 font-bold text-2xl tracking-tight text-white">
+            <Link href="/" className="flex items-center gap-2.5 font-bold text-2xl tracking-tight text-white">
               <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-black text-white text-lg shadow-md">
                 D<span className="text-amber-400">PY</span>
               </div>
-              <span>Directorio<span className="text-amber-400 font-extrabold">PY</span></span>
+              <span>
+                Directorio<span className="text-amber-400 font-extrabold">PY</span>
+              </span>
               <ParaguayFlagIcon className="w-5 h-3.5 rounded-[2px] shadow-sm shrink-0" />
-            </div>
+            </Link>
             <p className="text-xs text-slate-300 leading-relaxed">
-              El directorio web de comercios, empresas y servicios de Paraguay optimizado para búsquedas en Google y atención inmediata por WhatsApp.
+              Directorio web de comercios, empresas, oficios y servicios de Paraguay con Mini-Webs móviles y contacto directo por WhatsApp sin comisiones.
             </p>
+            <Link
+              href="/publicar-comercio"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 hover:underline"
+            >
+              <span>Publicá tu comercio y creá tu Mini-Web →</span>
+            </Link>
           </div>
 
-          {/* Column 2: Key Niches */}
+          {/* Column 2: Key Niches (enlaces HTML reales) */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <TractorIcon className="w-4 h-4 text-blue-400 shrink-0" />
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Nichos Destacados</h4>
+              <p className="text-xs font-bold text-white uppercase tracking-wider">Rubros en Paraguay</p>
             </div>
             <ul className="space-y-2.5 text-xs text-slate-300">
               <li>
-                <button onClick={() => onSelectCategory('agro')} className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
-                  <span>🌾 Agro e Insumos Ganaderos</span>
-                </button>
-              </li>
-              <li>
-                <button onClick={() => onSelectCategory('oficios')} className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
+                <Link href="/rubro/oficios" className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
                   <span>🛠️ Oficios y Servicios del Hogar</span>
-                </button>
+                </Link>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('salud')} className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
-                  <span>⚕️ Salud Privada & Médicos</span>
-                </button>
+                <Link href="/rubro/salud" className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
+                  <span>⚕️ Salud Privada y Clínicas</span>
+                </Link>
               </li>
               <li>
-                <button onClick={() => onSelectCategory('gastronomia')} className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
-                  <span>🍽️ Gastronomía & Eventos</span>
-                </button>
+                <Link href="/rubro/gastronomia" className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
+                  <span>🍽️ Gastronomía y Eventos</span>
+                </Link>
+              </li>
+              <li>
+                <Link href="/rubro/agro" className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
+                  <span>🌾 Agro e Insumos Ganaderos</span>
+                </Link>
               </li>
             </ul>
           </div>
 
-          {/* Column 3: Main Cities */}
+          {/* Column 3: Main Cities (enlaces HTML reales individuales) */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <MapPinIcon className="w-4 h-4 text-amber-400 shrink-0" />
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Ciudades Principales</h4>
+              <p className="text-xs font-bold text-white uppercase tracking-wider">Ciudades Activas</p>
             </div>
-            <ul className="space-y-2.5 text-xs text-slate-300">
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-slate-300">
               <li>
-                <button onClick={() => onSelectCity('asuncion')} className="hover:text-amber-400 transition-colors">
-                  📍 Asunción (Las Mercedes, Carmelitas, Sajonia)
-                </button>
+                <Link href="/ciudad/asuncion" className="hover:text-amber-400 transition-colors">
+                  📍 Asunción
+                </Link>
               </li>
               <li>
-                <button onClick={() => onSelectCity('luque')} className="hover:text-amber-400 transition-colors">
-                  📍 Luque & Gran Asunción
-                </button>
+                <Link href="/ciudad/fernando-de-la-mora" className="hover:text-amber-400 transition-colors">
+                  📍 Fernando de la Mora
+                </Link>
               </li>
               <li>
-                <button onClick={() => onSelectCity('san_lorenzo')} className="hover:text-amber-400 transition-colors">
-                  📍 San Lorenzo & Lambaré
-                </button>
+                <Link href="/ciudad/ciudad-del-este" className="hover:text-amber-400 transition-colors">
+                  📍 Ciudad del Este
+                </Link>
               </li>
               <li>
-                <button onClick={() => onSelectCity('cde')} className="hover:text-amber-400 transition-colors">
-                  📍 Ciudad del Este & Encarnación
-                </button>
+                <Link href="/ciudad/encarnacion" className="hover:text-amber-400 transition-colors">
+                  📍 Encarnación
+                </Link>
+              </li>
+              <li>
+                <Link href="/ciudad/luque" className="hover:text-amber-400 transition-colors">
+                  📍 Luque
+                </Link>
+              </li>
+              <li>
+                <Link href="/ciudad/san-lorenzo" className="hover:text-amber-400 transition-colors">
+                  📍 San Lorenzo
+                </Link>
+              </li>
+              <li>
+                <Link href="/ciudad/lambare" className="hover:text-amber-400 transition-colors">
+                  📍 Lambaré
+                </Link>
               </li>
             </ul>
           </div>
@@ -88,10 +109,10 @@ export default function Footer({ onSelectCategory, onSelectCity }) {
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <ShieldCheckIcon className="w-4 h-4 text-emerald-400 shrink-0" />
-              <h4 className="text-xs font-bold text-white uppercase tracking-wider">Soporte & Registro</h4>
+              <p className="text-xs font-bold text-white uppercase tracking-wider">Soporte y Registro</p>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed mb-3">
-              ¿Querés registrar tu negocio o activar tu plan por transferencia SIPAP? Contactanos:
+              ¿Querés publicar tu negocio o activar tu Mini-Web por transferencia SIPAP? Escribinos directo:
             </p>
             <div className="space-y-2 mt-2">
               <a
@@ -114,19 +135,28 @@ export default function Footer({ onSelectCategory, onSelectCity }) {
               </a>
             </div>
           </div>
-
         </div>
 
         {/* Bottom Bar */}
         <div className="pt-8 border-t border-[#27354D]/70 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4 mt-8">
           <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
             <p>© 2026 DirectorioPY — Directorio Web de Paraguay 🇵🇾.</p>
-            <div className="flex items-center gap-3 font-medium text-slate-500">
-              <Link href="/privacidad" className="hover:text-amber-400 transition-colors">Privacidad</Link>
+            <div className="flex flex-wrap items-center justify-center gap-3 font-medium text-slate-400">
+              <Link href="/publicar-comercio" className="hover:text-amber-400 transition-colors">
+                Publicar Comercio
+              </Link>
               <span>|</span>
-              <Link href="/terminos" className="hover:text-amber-400 transition-colors">Términos</Link>
+              <Link href="/privacidad" className="hover:text-amber-400 transition-colors">
+                Privacidad
+              </Link>
               <span>|</span>
-              <Link href="/contacto" className="hover:text-amber-400 transition-colors">Contacto</Link>
+              <Link href="/terminos" className="hover:text-amber-400 transition-colors">
+                Términos
+              </Link>
+              <span>|</span>
+              <Link href="/contacto" className="hover:text-amber-400 transition-colors">
+                Contacto
+              </Link>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -134,7 +164,6 @@ export default function Footer({ onSelectCategory, onSelectCity }) {
             <span className="text-emerald-400 font-semibold text-xs">Servicio Activo en Paraguay</span>
           </div>
         </div>
-
       </div>
     </footer>
   );

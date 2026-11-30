@@ -1,0 +1,48 @@
+# DirectorioPY
+
+> Directorio web de comercios, empresas, oficios y servicios locales de Paraguay con Mini-Webs móviles y contacto directo por WhatsApp sin intermediarios ni comisiones.
+
+- Sitio oficial: https://www.directoriopy.com
+- Idioma y país: Español (Paraguay, es-PY)
+- Moneda: Guaraníes (PYG / Gs.)
+- Soporte oficial por WhatsApp: https://wa.me/595984043197
+
+## Qué ofrece DirectorioPY
+
+- **Para usuarios en Paraguay:** Búsqueda rápida de comercios, técnicos, clínicas, restaurantes, catering y agroveterinarias con horarios en hora oficial de Paraguay (`America/Asuncion`), mapa GPS y contacto directo por WhatsApp.
+- **Para dueños de comercios y profesionales:** Mini-Web móvil (`/c/[slug]`) lista para la bio de Instagram y WhatsApp (botón WhatsApp 1-toque, ubicación GPS, horarios, redes sociales y contacto descargable `.vcf`), más presencia en las guías locales de DirectorioPY.
+- **Planes en Guaraníes (transferencia SIPAP):**
+  - Plan Gratuito: Gs. 0 para siempre
+  - Mini-Web Pro Mensual: Gs. 67.000 / mes
+  - Mini-Web Pro Trimestral (más elegido): Gs. 160.000 por 3 meses
+  - Mini-Web VIP Anual: Gs. 560.000 / año
+
+## Páginas principales
+
+- [Inicio y Buscador de Comercios](https://www.directoriopy.com): Catálogo principal con búsqueda por rubro, ciudad y horario.
+- [Publicá tu Comercio y Mini-Web](https://www.directoriopy.com/publicar-comercio): Información completa para negocios, planes SIPAP y registro gratuito.
+- [Quiénes Somos y Contacto](https://www.directoriopy.com/contacto): Soporte humano en Paraguay, verificación de comercios y bajas/actualizaciones.
+- [Política de Privacidad](https://www.directoriopy.com/privacidad)
+- [Términos y Condiciones](https://www.directoriopy.com/terminos)
+
+## Guías por Rubro
+
+- [Oficios y Servicios del Hogar en Paraguay](https://www.directoriopy.com/rubro/oficios): Electricistas 24hs, refrigeración y aire acondicionado, plomería y mantenimiento.
+- [Salud Privada en Paraguay](https://www.directoriopy.com/rubro/salud): Clínicas, sanatorios, odontología, laboratorios y farmacias.
+- [Gastronomía y Eventos en Paraguay](https://www.directoriopy.com/rubro/gastronomia): Catering, asado a domicilio, restaurantes, pizzerías y rotiserías.
+- [Agro e Insumos en Paraguay](https://www.directoriopy.com/rubro/agro): Veterinarias rurales, nutrición animal, balanceados, semillas y maquinaria.
+
+## Guías por Ciudad Activa
+
+- [Comercios y Servicios en Asunción](https://www.directoriopy.com/ciudad/asuncion)
+- [Comercios y Servicios en Fernando de la Mora](https://www.directoriopy.com/ciudad/fernando-de-la-mora)
+- [Comercios y Servicios en Encarnación](https://www.directoriopy.com/ciudad/encarnacion)
+- [Comercios y Servicios en Ciudad del Este](https://www.directoriopy.com/ciudad/ciudad-del-este)
+- [Comercios y Servicios en Luque](https://www.directoriopy.com/ciudad/luque)
+- [Comercios y Servicios en Lambaré](https://www.directoriopy.com/ciudad/lambare)
+- [Comercios y Servicios en San Lorenzo](https://www.directoriopy.com/ciudad/san-lorenzo)
+
+## Estructura de Fichas y Sitemap
+
+- Mini-Web canónica de cada comercio: `https://www.directoriopy.com/c/[slug]`
+- Sitemap XML actualizado: https://www.directoriopy.com/sitemap.xml

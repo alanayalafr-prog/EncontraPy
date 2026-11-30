@@ -1,20 +1,45 @@
 /**
- * Utilidades para URLs amigables (Mini-Web / Tarjeta Digital)
- * y limpieza de nombres de comercios para mensajes humanos por WhatsApp.
+ * Utilidades para URLs amigables (Mini-Web / Tarjeta Digital),
+ * slugs canónicos de ciudades/rubros y limpieza de nombres de comercios.
  */
 
+export const SITE_URL = 'https://www.directoriopy.com';
+
 /**
- * Limpia nombres copiados de Google Maps para que suenen naturales en un mensaje humano.
- * Ej: "Amascotas Centro Veterinario | URGENCIAS 24 Hs." -> "Amascotas Centro Veterinario"
- * Ej: "MiCliVet's, tu clínica veterinaria" -> "MiCliVet's"
- * Ej: "Veterinaria Samper Urgencias 24hs" -> "Veterinaria Samper"
+ * Mapa canónico entre IDs internos de CITIES (src/data/businesses.js / Supabase)
+ * y slugs SEO limpios con guion medio.
+ */
+export const CITY_ID_TO_SLUG = {
+  asuncion: 'asuncion',
+  cde: 'ciudad-del-este',
+  luque: 'luque',
+  san_lorenzo: 'san-lorenzo',
+  capiata: 'capiata',
+  lambare: 'lambare',
+  fernando_de_la_mora: 'fernando-de-la-mora',
+  limpio: 'limpio',
+  nemby: 'nemby',
+  encarnacion: 'encarnacion',
+  mariano_roque_alonso: 'mariano-roque-alonso',
+  pedro_juan_caballero: 'pedro-juan-caballero',
+  villa_elisa: 'villa-elisa',
+  coronel_oviedo: 'coronel-oviedo',
+  villarrica: 'villarrica',
+};
+
+export const CITY_SLUG_TO_ID = Object.fromEntries(
+  Object.entries(CITY_ID_TO_SLUG).map(([id, slug]) => [slug, id])
+);
+
+/**
+ * Limpia nombres copiados de Google Maps para que suenen naturales en títulos SEO y WhatsApp.
  */
 export function getHumanBusinessName(rawName) {
   if (!rawName || typeof rawName !== 'string') return 'su comercio';
 
   let name = rawName.trim();
 
-  // Cortar después de separadores típicos de títulos SEO de Google Maps: |, -, –, —, •, /
+  // Cortar después de separadores típicos de títulos SEO de Google Maps: |, -, –, —, •
   const separatorMatch = name.split(/\s*[|–—•]\s*|\s+-\s+/);
   if (separatorMatch[0] && separatorMatch[0].trim().length >= 3) {
     name = separatorMatch[0].trim();
@@ -26,7 +51,7 @@ export function getHumanBusinessName(rawName) {
     name = commaParts[0].trim();
   }
 
-  // Quitar sufijos promocionales comunes ("Urgencias 24hs", "24 horas", "24/7", "S.A.", etc.)
+  // Quitar sufijos promocionales comunes ("Urgencias 24hs", "24 horas", "24/7")
   name = name
     .replace(/\b(urgencias?\s*)?(24\s*\/?\s*7|24\s*hs\.?|24\s*horas)\b/gi, '')
     .replace(/\s*\(\s*\)\s*/g, ' ')
@@ -56,7 +81,6 @@ export function slugifyText(text) {
 
 /**
  * Genera el slug único de la Mini-Web de un comercio: ej. "veterinaria-garpet-42"
- * Funciona con todos los comercios actuales de Supabase sin requerir columna extra.
  */
 export function getBusinessSlug(business) {
   if (!business) return '';
@@ -75,21 +99,17 @@ export function extractIdFromSlug(slug) {
   if (!slug || typeof slug !== 'string') return null;
   const trimmed = slug.trim();
 
-  // Si el slug completo es directamente un número o UUID
   if (/^\d+$/.test(trimmed)) return trimmed;
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
     return trimmed;
   }
 
-  // UUID al final: "nombre-uuid"
   const uuidMatch = trimmed.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
   if (uuidMatch) return uuidMatch[1];
 
-  // Número al final: "veterinaria-garpet-42"
   const numMatch = trimmed.match(/-(\d+)$/);
   if (numMatch) return numMatch[1];
 
-  // ID corto tipo "b2" al final: "serviclimaluque-b2"
   const shortIdMatch = trimmed.match(/-(b\d+)$/i);
   if (shortIdMatch) return shortIdMatch[1];
 
@@ -108,7 +128,45 @@ export function getMiniWebPath(business, { isSample = false } = {}) {
 /**
  * Retorna la URL absoluta de la Mini-Web de un comercio.
  */
-export function getMiniWebUrl(business, { isSample = false, baseUrl = 'https://www.directoriopy.com' } = {}) {
+export function getMiniWebUrl(business, { isSample = false, baseUrl = SITE_URL } = {}) {
   const path = getMiniWebPath(business, { isSample });
   return `${baseUrl.replace(/\/$/, '')}${path}`;
+}
+
+/**
+ * Convierte un ID interno de ciudad (ej. 'cde', 'san_lorenzo') a slug SEO con guion.
+ */
+export function getCitySlug(cityId) {
+  if (!cityId || cityId === 'todas') return '';
+  if (CITY_ID_TO_SLUG[cityId]) return CITY_ID_TO_SLUG[cityId];
+  return slugifyText(String(cityId).replace(/_/g, ' '));
+}
+
+/**
+ * Resuelve un slug de URL (ej. 'ciudad-del-este', 'san-lorenzo' o alias legacy 'cde') a su ID interno.
+ */
+export function getCityIdFromSlug(slug) {
+  if (!slug || typeof slug !== 'string') return null;
+  const normalized = slug.toLowerCase().trim();
+  if (CITY_SLUG_TO_ID[normalized]) return CITY_SLUG_TO_ID[normalized];
+  if (CITY_ID_TO_SLUG[normalized]) return normalized;
+  return null;
+}
+
+export function getCityPath(cityId) {
+  const slug = getCitySlug(cityId);
+  return slug ? `/ciudad/${slug}` : '/';
+}
+
+export function getCityUrl(cityId, baseUrl = SITE_URL) {
+  return `${baseUrl.replace(/\/$/, '')}${getCityPath(cityId)}`;
+}
+
+export function getCategoryPath(categoryId) {
+  if (!categoryId || categoryId === 'todos') return '/';
+  return `/rubro/${slugifyText(categoryId)}`;
+}
+
+export function getCategoryUrl(categoryId, baseUrl = SITE_URL) {
+  return `${baseUrl.replace(/\/$/, '')}${getCategoryPath(categoryId)}`;
 }
