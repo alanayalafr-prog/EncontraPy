@@ -7,6 +7,7 @@ import {
   SITE_URL,
   HOME_BUSINESS_SELECT_COLUMNS,
   MIN_BUSINESSES_FOR_HUB_INDEX,
+  MIN_BUSINESSES_FOR_CROSS_HUB_INDEX,
   buildBreadcrumbSchema,
   buildHubSchema,
   fetchAllActiveBusinesses,
@@ -15,6 +16,7 @@ import {
   getCitySeoConfig,
   getCitySlug,
   getCityUrl,
+  getCrossHubPath,
   sortBusinessesRecommended,
 } from '@/utils/seoData';
 import { getCityIdFromSlug } from '@/utils/slugUtils';
@@ -213,21 +215,28 @@ export default async function CiudadHubPage({ params, searchParams }) {
             Rubros disponibles en {citySeo.label}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {CATEGORIES.filter((c) => c.id !== 'todos').map((cat) => (
-              <Link
-                key={cat.id}
-                href={getCategoryPath(cat.id)}
-                className="p-4 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] hover:border-blue-500/60 transition-colors flex items-center justify-between gap-2"
-              >
-                <div>
-                  <div className="text-xs font-bold text-white">{cat.label}</div>
-                  <div className="text-[11px] text-slate-400">
-                    {cityCategoryCounts[cat.id] || 0} en {citySeo.label}
+            {CATEGORIES.filter((c) => c.id !== 'todos').map((cat) => {
+              const countInCat = cityCategoryCounts[cat.id] || 0;
+              const href =
+                countInCat >= MIN_BUSINESSES_FOR_CROSS_HUB_INDEX
+                  ? getCrossHubPath(cat.id, cityId)
+                  : getCategoryPath(cat.id);
+              return (
+                <Link
+                  key={cat.id}
+                  href={href}
+                  className="p-4 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] hover:border-blue-500/60 transition-colors flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="text-xs font-bold text-white">{cat.label}</div>
+                    <div className="text-[11px] text-slate-400">
+                      {countInCat} en {citySeo.label}
+                    </div>
                   </div>
-                </div>
-                <span className="text-amber-400 text-xs font-extrabold">→</span>
-              </Link>
-            ))}
+                  <span className="text-amber-400 text-xs font-extrabold">→</span>
+                </Link>
+              );
+            })}
           </div>
         </section>
 

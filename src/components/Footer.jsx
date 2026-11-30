@@ -22,12 +22,20 @@ export default function Footer() {
             <p className="text-xs text-slate-300 leading-relaxed">
               Directorio web de comercios, empresas, oficios y servicios de Paraguay con Mini-Webs móviles y contacto directo por WhatsApp sin comisiones.
             </p>
-            <Link
-              href="/publicar-comercio"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 hover:underline"
-            >
-              <span>Publicá tu comercio y creá tu Mini-Web →</span>
-            </Link>
+            <div className="flex flex-col gap-1.5">
+              <Link
+                href="/publicar-comercio"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 hover:underline"
+              >
+                <span>Publicá tu comercio y creá tu Mini-Web →</span>
+              </Link>
+              <Link
+                href="/guias"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-amber-400 hover:underline"
+              >
+                <span>📘 Guías para Negocios en Paraguay →</span>
+              </Link>
+            </div>
           </div>
 
           {/* Column 2: Key Niches (enlaces HTML reales) */}

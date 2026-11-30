@@ -11,7 +11,7 @@
 | **Fase 1 (P0)** | Desbloquear rastreo/indexación de los ~228 comercios, consolidar URLs canónicas y reparar fallas críticas de confianza/seguridad | **Crítico** | **Implementado y verificado** *(login `/admin` movido a servidor `/api/admin/auth` con cookie `HttpOnly` y variable `ADMIN_PASSWORD`)* |
 | **Fase 2 (P1)** | Lanzar Landing B2B `/publicar-comercio`, crear Hubs SSR Rubro/Ciudad, mejorar CWV/rendimiento y completar JSON-LD | **Alto** | **Implementado y verificado** |
 | **Fase 3 (P2)** | Activar AI Search (GEO), endurecer headers de seguridad, completar E-E-A-T institucional y limpiar deuda técnica | **Medio** | **Implementado y verificado** |
-| **Fase 4 (P3)** | Pulido de marca (favicon DPY), semántica de encabezados, guías B2B y Fase 2 de Programmatic SEO con datos de GSC | **Bajo / Crecimiento** | **P3-14 implementado** *(P3-15 guías y cruces Rubro×Ciudad pendientes de datos GSC/Keyword Planner)* |
+| **Fase 4 (P3)** | Pulido de marca (favicon DPY), semántica de encabezados, guías B2B y Fase 2 de Programmatic SEO (`/rubro/[rubro]/[ciudad]`) | **Bajo / Crecimiento** | **Implementado y verificado** *(P3-14 + P3-15: `/guias/*` y 11 cruces Rubro×Ciudad con ≥ 5 comercios activos)* |
 
 ---
 

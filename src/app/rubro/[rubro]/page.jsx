@@ -8,12 +8,14 @@ import {
   CATEGORY_SEO_DATA,
   HOME_BUSINESS_SELECT_COLUMNS,
   MIN_BUSINESSES_FOR_HUB_INDEX,
+  MIN_BUSINESSES_FOR_CROSS_HUB_INDEX,
   buildBreadcrumbSchema,
   buildHubSchema,
   fetchAllActiveBusinesses,
   getCategoryPath,
   getCategoryUrl,
   getCityPath,
+  getCrossHubPath,
   sortBusinessesRecommended,
 } from '@/utils/seoData';
 
@@ -194,16 +196,23 @@ export default async function RubroHubPage({ params, searchParams }) {
               Explorá {catSeo.label} por ciudad
             </h2>
             <div className="flex flex-wrap gap-2">
-              {activeCitiesInRubro.map((city) => (
-                <Link
-                  key={city.id}
-                  href={getCityPath(city.id)}
-                  className="px-3.5 py-2 rounded-xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] hover:border-amber-400/60 text-xs font-semibold text-slate-200 transition-colors"
-                >
-                  📍 {city.label}{' '}
-                  <span className="text-slate-400">({categoryCityCounts[city.id]})</span>
-                </Link>
-              ))}
+              {activeCitiesInRubro.map((city) => {
+                const countInCity = categoryCityCounts[city.id] || 0;
+                const href =
+                  countInCity >= MIN_BUSINESSES_FOR_CROSS_HUB_INDEX
+                    ? getCrossHubPath(catSeo.id, city.id)
+                    : getCityPath(city.id);
+                return (
+                  <Link
+                    key={city.id}
+                    href={href}
+                    className="px-3.5 py-2 rounded-xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] hover:border-amber-400/60 text-xs font-semibold text-slate-200 transition-colors"
+                  >
+                    📍 {city.label}{' '}
+                    <span className="text-slate-400">({countInCity})</span>
+                  </Link>
+                );
+              })}
             </div>
           </section>
         )}

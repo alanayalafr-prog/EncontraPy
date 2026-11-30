@@ -21,6 +21,9 @@
 
 - [Inicio y Buscador de Comercios](https://www.directoriopy.com): Catálogo principal con búsqueda por rubro, ciudad y horario.
 - [Publicá tu Comercio y Mini-Web](https://www.directoriopy.com/publicar-comercio): Información completa para negocios, planes SIPAP y registro gratuito.
+- [Guías para Negocios en Paraguay](https://www.directoriopy.com/guias): Tutoriales prácticos de Google Maps, WhatsApp Business, Instagram y SIPAP.
+  - [Cómo poner tu negocio en Google Maps en Paraguay](https://www.directoriopy.com/guias/como-poner-tu-negocio-en-google-maps-paraguay)
+  - [Cómo vender más por WhatsApp con una Mini-Web en Instagram](https://www.directoriopy.com/guias/como-vender-mas-por-whatsapp-mini-web-instagram-paraguay)
 - [Quiénes Somos y Contacto](https://www.directoriopy.com/contacto): Soporte humano en Paraguay, verificación de comercios y bajas/actualizaciones.
 - [Política de Privacidad](https://www.directoriopy.com/privacidad)
 - [Términos y Condiciones](https://www.directoriopy.com/terminos)

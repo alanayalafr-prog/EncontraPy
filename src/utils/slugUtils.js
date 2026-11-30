@@ -170,3 +170,14 @@ export function getCategoryPath(categoryId) {
 export function getCategoryUrl(categoryId, baseUrl = SITE_URL) {
   return `${baseUrl.replace(/\/$/, '')}${getCategoryPath(categoryId)}`;
 }
+
+export function getCrossHubPath(categoryId, cityId) {
+  if (!categoryId || categoryId === 'todos') return getCityPath(cityId);
+  const citySlug = getCitySlug(cityId);
+  if (!citySlug) return getCategoryPath(categoryId);
+  return `/rubro/${slugifyText(categoryId)}/${citySlug}`;
+}
+
+export function getCrossHubUrl(categoryId, cityId, baseUrl = SITE_URL) {
+  return `${baseUrl.replace(/\/$/, '')}${getCrossHubPath(categoryId, cityId)}`;
+}

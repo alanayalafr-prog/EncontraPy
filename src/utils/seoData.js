@@ -8,12 +8,15 @@ import {
   getCityPath,
   getCitySlug,
   getCityUrl,
+  getCrossHubPath,
+  getCrossHubUrl,
   getHumanBusinessName,
   getMiniWebUrl,
 } from '@/utils/slugUtils';
 import { getRepresentativeImage } from '@/utils/businessUtils';
 
 export const MIN_BUSINESSES_FOR_HUB_INDEX = 3;
+export const MIN_BUSINESSES_FOR_CROSS_HUB_INDEX = 5;
 
 export const HOME_BUSINESS_SELECT_COLUMNS =
   'id, name, category, niche, city, cityName, zone, address, description, phone, whatsappNumber, whatsappDefaultMessage, workingHours, image, gallery, plan, isVerified, expires_at, tags, created_at';
@@ -593,4 +596,124 @@ export function buildLocalBusinessSchema(business, { ratingValue = 0, reviewCoun
   return schema;
 }
 
-export { getCategoryPath, getCategoryUrl, getCityPath, getCitySlug, getCityUrl, getBusinessSlug, SITE_URL };
+/**
+ * Configuración editorial única para cruces hiperlocales /rubro/[rubro]/[ciudad] (Fase 2).
+ */
+const CROSS_HUB_CUSTOM_COPY = {
+  'oficios:asuncion': {
+    intro:
+      'Encontrá técnicos y oficios del hogar en Asunción con atención directa por WhatsApp: electricistas 24 horas, refrigeración y aire acondicionado Split/Inverter, plomería, talleres y mantenimiento para barrios como Villa Morra, Carmelitas, Sajonia, Recoleta, Las Mercedes y el Centro.',
+    localTip:
+      'Al consultar por WhatsApp en Asunción, enviá tu barrio y una foto breve del problema o equipo; así el técnico te confirma disponibilidad en el día y si cobra visita de diagnóstico.',
+  },
+  'gastronomia:asuncion': {
+    intro:
+      'Descubrí restaurantes, parrillas, catering, asado a domicilio y rotiserías en Asunción para pedir o reservar directo por WhatsApp sin recargos de plataformas intermediarias. Cobertura en zonas gastronómicas como Villa Morra, Carmelitas, Las Mercedes, Paseo Carmelitas y Centro.',
+    localTip:
+      'Si cotizás asado a domicilio o catering en Asunción, indicá cantidad de invitados, fecha y si el quincho cuenta con parrilla propia o necesitás parrilla móvil.',
+  },
+  'gastronomia:cde': {
+    intro:
+      'Explorá opciones de gastronomía, restaurantes, churrasquerías y eventos en Ciudad del Este con horarios visibles, mapa GPS y contacto directo por WhatsApp. Encontrá propuestas en el Microcentro, Área 1, Km 4, Boquerón y corredores de la Supercarretera.',
+    localTip:
+      'En Ciudad del Este muchos locales tienen horarios diferenciados entre semana y fines de semana comerciales: confirmá reserva o delivery directo por WhatsApp antes de salir.',
+  },
+  'gastronomia:encarnacion': {
+    intro:
+      'Encontrá restaurantes, parrillas, pizzerías, rotiserías y servicios de catering en Encarnación con contacto directo por WhatsApp. Opciones cerca de la Costanera, el Centro, Circuito Comercial y barrios residenciales de la capital de Itapúa.',
+    localTip:
+      'Durante temporada alta de verano y fines de semana largos en Encarnación conviene reservar mesa o encargar catering con anticipación directa por WhatsApp.',
+  },
+  'agro:fernando_de_la_mora': {
+    intro:
+      'Contactá agroveterinarias, distribuidoras de balanceados, nutrición animal, sanidad veterinaria e insumos productivos en Fernando de la Mora. Ubicación estratégica sobre Acceso Sur, Mariscal Estigarribia y zonas Norte y Sur para retiro rápido o envíos al interior.',
+    localTip:
+      'Consultá stock por volumen, presentaciones de bolsas y opciones de entrega a estancias o granjas del departamento Central y el interior directo por WhatsApp.',
+  },
+  'oficios:fernando_de_la_mora': {
+    intro:
+      'Buscá electricistas, técnicos de aire acondicionado, plomeros, herreros y talleres de reparación en Fernando de la Mora (Zona Norte y Zona Sur). Contacto directo con prestadores locales sin comisiones ni intermediarios.',
+    localTip:
+      'Indicá si estás en Zona Norte o Zona Sur de Fernando de la Mora para coordinar visitas técnicas más rápidas sobre ejes como Mariscal López, Zavala Cué o Acceso Sur.',
+  },
+  'salud:luque': {
+    intro:
+      'Consultá clínicas privadas, consultorios odontológicos, laboratorios y centros de atención médica en Luque con turno directo por WhatsApp. Cobertura en el Centro de Luque, Cuarto Barrio, Autopista y zonas cercanas al aeropuerto.',
+    localTip:
+      'Antes de asistir, confirmá por WhatsApp la especialidad disponible, si trabajan con tu seguro médico o prepaga y el horario de atención de sábados por la mañana.',
+  },
+  'salud:asuncion': {
+    intro:
+      'Accedé a clínicas odontológicas, consultorios médicos multidisciplinarios, laboratorios clínicos y centros de salud privada en Asunción. Encontrá ubicación GPS, horarios y WhatsApp directo en barrios como Villa Morra, Las Mercedes, Recoleta, Sajonia y el Centro.',
+    localTip:
+      'Para agilizar tu turno en Asunción, consultá por WhatsApp disponibilidad de agenda, requisitos de preparación en estudios de laboratorio y cobertura de prepagas locales.',
+  },
+  'oficios:lambare': {
+    intro:
+      'Encontrá técnicos de refrigeración, electricistas 24 horas, plomeros y servicios de mantenimiento para el hogar en Lambaré. Atención en barrios como Valle Apu\'a, Cacique Lambaré, Kennedy, San Isidro y Puerto Pabla.',
+    localTip:
+      'Al escribir por WhatsApp, mencioná tu barrio de Lambaré y el tipo de trabajo (instalación, limpieza de Split o urgencia eléctrica) para recibir presupuesto estimado.',
+  },
+  'oficios:san_lorenzo': {
+    intro:
+      'Contactá electricistas, técnicos de aire acondicionado, plomeros y talleres de servicios en San Lorenzo. Prestadores activos en el Centro, Zona Universitaria, Barcequillo, Reducto y corredores de la Ruta PY02.',
+    localTip:
+      'En días de calor extremo o tormentas en San Lorenzo las agendas técnicas se llenan rápido: escribí temprano por WhatsApp confirmando dirección exacta y referencia.',
+  },
+  'agro:asuncion': {
+    intro:
+      'Encontrá veterinarias, proveedores de insumos agrícolas, nutrición animal, productos ganaderos y maquinaria vinculados al sector agro en Asunción, con atención corporativa y despacho hacia todo el país.',
+    localTip:
+      'Consultá por WhatsApp disponibilidad de vacunas bajo cadena de frío, facturación con RUC y coordinación de fletes hacia Chaco, Itapúa o Alto Paraná.',
+  },
+};
+
+export function getCrossHubSeoConfig(categoryId, cityId) {
+  const catSeo = CATEGORY_SEO_DATA[categoryId];
+  const citySeo = getCitySeoConfig(cityId);
+  if (!catSeo || !citySeo) return null;
+
+  const key = `${categoryId}:${cityId}`;
+  const custom = CROSS_HUB_CUSTOM_COPY[key];
+  const shortCat =
+    categoryId === 'oficios'
+      ? 'Oficios y Servicios'
+      : categoryId === 'salud'
+        ? 'Salud Privada'
+        : categoryId === 'gastronomia'
+          ? 'Gastronomía y Eventos'
+          : 'Agro e Insumos';
+
+  const rawTitle = `${shortCat} en ${citySeo.label} | DirectorioPY`;
+  const title = rawTitle.length <= 62 ? rawTitle : `${shortCat} en ${citySeo.label} | DPY`;
+  const description = `Encontrá ${shortCat.toLowerCase()} en ${citySeo.label}, Paraguay. Horarios, ubicación GPS y contacto directo por WhatsApp sin intermediarios en DirectorioPY.`;
+
+  return {
+    categoryId,
+    cityId,
+    catSeo,
+    citySeo,
+    shortCat,
+    title,
+    description: description.slice(0, 158),
+    h1: `${shortCat} en ${citySeo.label}, Paraguay`,
+    intro:
+      custom?.intro ||
+      `Explorá comercios y profesionales de ${shortCat.toLowerCase()} en ${citySeo.label} con contacto directo por WhatsApp, ubicación en mapa GPS y horarios actualizados en DirectorioPY.`,
+    localTip:
+      custom?.localTip ||
+      `Consultá disponibilidad, horarios y ubicación exacta en ${citySeo.label} directamente por WhatsApp antes de acercarte.`,
+  };
+}
+
+export {
+  getCategoryPath,
+  getCategoryUrl,
+  getCityPath,
+  getCitySlug,
+  getCityUrl,
+  getCrossHubPath,
+  getCrossHubUrl,
+  getBusinessSlug,
+  SITE_URL,
+};
