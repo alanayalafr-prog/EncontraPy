@@ -12,7 +12,6 @@ const inter = Inter({
 
 const outfit = Outfit({
   subsets: ['latin'],
-  weight: ['500', '600', '700', '800', '900'],
   display: 'swap',
   variable: '--font-heading',
 });
