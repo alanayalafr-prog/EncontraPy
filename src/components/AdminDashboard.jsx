@@ -146,14 +146,19 @@ export default function AdminDashboard() {
         }
       }
 
-      // Search Query
+      // Search Query (insensible a mayúsculas y tildes)
       if (searchQuery.trim() !== '') {
-        const q = searchQuery.toLowerCase();
-        const matchesName = (b.name || '').toLowerCase().includes(q);
-        const matchesPhone = (b.whatsappNumber || b.phone || '').toLowerCase().includes(q);
-        const matchesCity = (b.cityName || b.city || '').toLowerCase().includes(q);
-        const matchesNiche = (b.niche || b.category || '').toLowerCase().includes(q);
-        const matchesAddress = (b.address || '').toLowerCase().includes(q);
+        const normalizeText = (str) =>
+          (str || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+        const q = normalizeText(searchQuery.trim());
+        const matchesName = normalizeText(b.name).includes(q);
+        const matchesPhone = normalizeText(b.whatsappNumber || b.phone).includes(q);
+        const matchesCity = normalizeText(b.cityName || b.city).includes(q);
+        const matchesNiche = normalizeText(b.niche || b.category).includes(q);
+        const matchesAddress = normalizeText(b.address).includes(q);
         if (!matchesName && !matchesPhone && !matchesCity && !matchesNiche && !matchesAddress) {
           return false;
         }
