@@ -61,15 +61,15 @@ const CRM_STATUSES = [
 
 const CRM_STATUS_MAP = Object.fromEntries(CRM_STATUSES.map((s) => [s.id, s]));
 
-const DEFAULT_MESSAGE = `Buen día equipo de {nombre_corto}! Les armé gratis una muestra de cómo quedaría su propia mini-web para poner en su Instagram y compartir por WhatsApp (con horarios, mapa y botón directo a este WhatsApp):
-{link_muestra}
+const DEFAULT_MESSAGE = `Buen día equipo de {nombre_corto}! Les armé gratis su propia mini-web para poner en su Instagram y compartir por WhatsApp (con horarios, mapa y botón directo a este WhatsApp):
+{link_miniweb}
 
 Si les gusta, me avisan y la dejamos lista con su logo y fotos.`;
 
 const TEMPLATES = [
   {
     id: 'miniweb_muestra',
-    title: '🚀 1. Primer Contacto (Muestra Mini-Web)',
+    title: '🚀 1. Primer Contacto (Link Mini-Web limpio)',
     text: DEFAULT_MESSAGE,
   },
   {
@@ -77,16 +77,16 @@ const TEMPLATES = [
     title: '💡 2. Explicación Clara (Si preguntan qué es)',
     text: `¡Hola! Con gusto te explico: DirectorioPY es una guía online de comercios y servicios de Paraguay donde la gente busca por rubro y ciudad para escribir directo por WhatsApp, sin intermediarios ni comisiones.
 
-Ya les armamos gratis esta ficha de prueba para {nombre_corto}:
-{link_muestra}
+Ya les armamos gratis esta ficha para {nombre_corto}:
+{link_miniweb}
 
 La ficha básica es gratis (Gs. 0). Si después quieren sumar logo, galería de fotos, redes y aparecer destacados en {ciudad}, el Plan Pro arranca en Gs. 67.000/mes (o Gs. 160.000 por 3 meses). ¿Dejamos publicada la ficha gratuita o actualizamos algún dato?`,
   },
   {
     id: 'seguimiento_3d',
     title: '🔁 3. Seguimiento Suave (+3 días)',
-    text: `Hola equipo de {nombre_corto}! ¿Pudieron ver la muestra de su Mini-Web que les pasé días atrás?
-{link_muestra}
+    text: `Hola equipo de {nombre_corto}! ¿Pudieron ver la Mini-Web de su comercio que les pasé días atrás?
+{link_miniweb}
 
 Si quieren corregir horarios, dirección o sumar su logo me avisan por acá sin compromiso.`,
   },
@@ -1166,13 +1166,13 @@ export default function AdminDashboard() {
                   <div className="space-y-2 pt-2 border-t border-[#1E293B]">
                     <div className="grid grid-cols-2 gap-1.5">
                       <a
-                        href={getMiniWebPath(b, { isSample: true })}
+                        href={getMiniWebPath(b)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="py-1.5 px-2 rounded-xl bg-[#151F32] hover:bg-[#1E293B] border border-[#27354D] text-blue-300 font-bold text-[11px] flex items-center justify-center gap-1 transition-colors"
                       >
                         <GlobeIcon className="w-3.5 h-3.5" />
-                        <span>Muestra</span>
+                        <span>Ver Mini-Web</span>
                       </a>
                       <button
                         type="button"
