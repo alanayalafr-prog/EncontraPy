@@ -1,9 +1,65 @@
 'use client';
 import React, { useState, useEffect, useMemo } from 'react';
-import { ShieldCheckIcon, WhatsAppIcon, MapPinIcon, PhoneIcon, SearchIcon, FilterIcon, CheckCircleIcon, SparklesIcon, GlobeIcon, CopyIcon } from './Icons';
+import {
+  ShieldCheckIcon,
+  WhatsAppIcon,
+  MapPinIcon,
+  PhoneIcon,
+  SearchIcon,
+  FilterIcon,
+  CheckCircleIcon,
+  SparklesIcon,
+  GlobeIcon,
+  CopyIcon,
+} from './Icons';
 import { formatWhatsAppNumber } from '../utils/phoneUtils';
 import { getHumanBusinessName, getMiniWebPath, getMiniWebUrl } from '../utils/slugUtils';
 import { supabase } from '../config/supabase';
+
+const LOCAL_CRM_KEY = 'dpy_crm_local_fallback_v1';
+const DAILY_SAFE_LIMIT = 25;
+const DAILY_BATCH_SIZE = 20;
+
+const CRM_STATUSES = [
+  {
+    id: 'sin_contactar',
+    label: 'Sin contactar',
+    short: 'Sin contactar',
+    badgeClass: 'bg-slate-800/90 text-slate-300 border-slate-600/60',
+  },
+  {
+    id: 'contactado',
+    label: 'Contactado',
+    short: 'Contactado',
+    badgeClass: 'bg-blue-500/20 text-blue-300 border-blue-500/40',
+  },
+  {
+    id: 'respondio',
+    label: 'Respondió',
+    short: 'Respondió',
+    badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+  },
+  {
+    id: 'interesado',
+    label: 'Interesado / Pidió SIPAP',
+    short: 'Interesado',
+    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+  },
+  {
+    id: 'cliente_pro',
+    label: 'Cliente Pro / VIP',
+    short: 'Cliente Pro',
+    badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+  },
+  {
+    id: 'no_interesado',
+    label: 'No interesado',
+    short: 'No interesado',
+    badgeClass: 'bg-zinc-800 text-zinc-400 border-zinc-700',
+  },
+];
+
+const CRM_STATUS_MAP = Object.fromEntries(CRM_STATUSES.map((s) => [s.id, s]));
 
 const DEFAULT_MESSAGE = `Buen día equipo de {nombre_corto}! Les armé gratis una muestra de cómo quedaría su propia mini-web para poner en su Instagram y compartir por WhatsApp (con horarios, mapa y botón directo a este WhatsApp):
 {link_muestra}
@@ -13,28 +69,112 @@ Si les gusta, me avisan y la dejamos lista con su logo y fotos.`;
 const TEMPLATES = [
   {
     id: 'miniweb_muestra',
-    title: '🚀 Muestra Mini-Web (Alternativa 4 - Recomendado)',
-    text: `Buen día equipo de {nombre_corto}! Les armé gratis una muestra de cómo quedaría su propia mini-web para poner en su Instagram y compartir por WhatsApp (con horarios, mapa y botón directo a este WhatsApp):
-{link_muestra}
-
-Si les gusta, me avisan y la dejamos lista con su logo y fotos.`
+    title: '🚀 1. Primer Contacto (Muestra Mini-Web)',
+    text: DEFAULT_MESSAGE,
   },
   {
-    id: 'rompe_hielo',
-    title: '💬 Rompe-hielo corto (Llegar al dueño)',
-    text: `Hola, ¿cómo están? ¿Me comunico con el encargado de {nombre_corto}? Armamos una muestra gratis de una mini-web con sus horarios, mapa y botón de WhatsApp para poner en su Instagram. ¿Te paso el link para que lo mires?`
+    id: 'explicacion_clara',
+    title: '💡 2. Explicación Clara (Si preguntan qué es)',
+    text: `¡Hola! Con gusto te explico: DirectorioPY es una guía online de comercios y servicios de Paraguay donde la gente busca por rubro y ciudad para escribir directo por WhatsApp, sin intermediarios ni comisiones.
+
+Ya les armamos gratis esta ficha de prueba para {nombre_corto}:
+{link_muestra}
+
+La ficha básica es gratis (Gs. 0). Si después quieren sumar logo, galería de fotos, redes y aparecer destacados en {ciudad}, el Plan Pro arranca en Gs. 67.000/mes (o Gs. 160.000 por 3 meses). ¿Dejamos publicada la ficha gratuita o actualizamos algún dato?`,
+  },
+  {
+    id: 'seguimiento_3d',
+    title: '🔁 3. Seguimiento Suave (+3 días)',
+    text: `Hola equipo de {nombre_corto}! ¿Pudieron ver la muestra de su Mini-Web que les pasé días atrás?
+{link_muestra}
+
+Si quieren corregir horarios, dirección o sumar su logo me avisan por acá sin compromiso.`,
+  },
+  {
+    id: 'cierre_sipap',
+    title: '⭐ 4. Cierre + Datos SIPAP',
+    text: `¡Genial! Para dejar la Mini-Web de {nombre_corto} completa con su logo real, galería de fotos, redes sociales, insignia verificada y destacada en {ciudad}:
+• Plan Pro Mensual: Gs. 67.000 / mes
+• Plan Pro Trimestral (más elegido): Gs. 160.000 por 3 meses
+• Plan VIP Anual: Gs. 560.000 / año
+
+Transferencia SIPAP — Banco Atlas · Alias: 4318506. Me pasás el comprobante por acá y lo activamos hoy mismo.`,
   },
   {
     id: 'metricas',
-    title: '📊 Reporte de Visitas y Clics',
-    text: `Hola equipo de {nombre_corto}! Su página en {ciudad} registró {visitas} visitas y {clics} clics al botón de WhatsApp ({link_miniweb}). ¿Quieren que actualicemos fotos, horarios o redes para aprovechar mejor ese tráfico?`
+    title: '📊 5. Reporte de Visitas y Clics',
+    text: `Hola equipo de {nombre_corto}! Su página en {ciudad} registró {visitas} visitas y {clics} clics al botón de WhatsApp ({link_miniweb}). ¿Quieren que actualicemos fotos, horarios o redes para aprovechar mejor ese tráfico?`,
   },
-  {
-    id: 'cierre',
-    title: '⭐ Seguimiento / Activación Plan Pro',
-    text: `¡Genial! Para dejar la Mini-Web de {nombre_corto} completa con su logo real, galería de fotos, redes sociales, insignia verificada y además destacada en DirectorioPY, el plan arranca en Gs. 67.000/mes (o Gs. 160.000 por 3 meses, cero comisiones). ¿Te paso los datos de transferencia SIPAP?`
-  }
 ];
+
+function isPaidPlan(plan) {
+  return plan === 'pro' || plan === 'pro_trimestral' || plan === 'premium';
+}
+
+function getEffectiveCrmStatus(b) {
+  if (b?.crm_status && CRM_STATUS_MAP[b.crm_status]) return b.crm_status;
+  return isPaidPlan(b?.plan) ? 'cliente_pro' : 'sin_contactar';
+}
+
+function isSameLocalDay(isoDate) {
+  if (!isoDate) return false;
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return false;
+  const now = new Date();
+  return (
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  );
+}
+
+function isFollowUpDue(b) {
+  if (!b?.follow_up_at) return false;
+  const status = getEffectiveCrmStatus(b);
+  if (status === 'cliente_pro' || status === 'no_interesado') return false;
+  const dueDate = new Date(b.follow_up_at);
+  if (Number.isNaN(dueDate.getTime())) return false;
+  return dueDate.getTime() <= Date.now();
+}
+
+function formatShortDate(isoDate) {
+  if (!isoDate) return '';
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit' });
+}
+
+function addDaysIso(days) {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+}
+
+function normalizeText(str) {
+  return (str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
+function readLocalCrmMap() {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(LOCAL_CRM_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalCrmEntry(id, patch) {
+  if (typeof window === 'undefined') return;
+  try {
+    const current = readLocalCrmMap();
+    current[String(id)] = { ...(current[String(id)] || {}), ...patch };
+    window.localStorage.setItem(LOCAL_CRM_KEY, JSON.stringify(current));
+  } catch {
+    // ignorar errores de cuota localStorage
+  }
+}
 
 export default function AdminDashboard() {
   const [password, setPassword] = useState('');
@@ -47,13 +187,28 @@ export default function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedNiche, setSelectedNiche] = useState('todos');
   const [selectedCity, setSelectedCity] = useState('todas');
-  const [selectedPlan, setSelectedPlan] = useState('free'); // 'all' | 'free' | 'premium'
+  const [selectedPlan, setSelectedPlan] = useState('all'); // 'all' | 'free' | 'premium'
+  const [selectedCrmStatus, setSelectedCrmStatus] = useState('todos'); // 'todos' | 'seguimiento_hoy' | crm_status
+  const [dailyBatchOnly, setDailyBatchOnly] = useState(false);
 
   // Message & Customization
   const [customMessage, setCustomMessage] = useState(DEFAULT_MESSAGE);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
   const [copiedBusinessId, setCopiedBusinessId] = useState(null);
+
+  // CRM Editing state
+  const [savingId, setSavingId] = useState(null);
+  const [openNotesId, setOpenNotesId] = useState(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [openPlanMenuId, setOpenPlanMenuId] = useState(null);
+  const [needsMigration, setNeedsMigration] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(''), 3200);
+  };
 
   useEffect(() => {
     fetch('/api/admin/auth')
@@ -67,10 +222,29 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (isAuthenticated) {
       setLoading(true);
-      supabase.from('businesses').select('*').order('created_at', { ascending: false }).then(({ data }) => {
-        setLoading(false);
-        if (data) setBusinesses(data);
-      });
+      supabase
+        .from('businesses')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .then(({ data }) => {
+          setLoading(false);
+          if (data) {
+            const hasCrmColumn = data.length > 0 && Object.prototype.hasOwnProperty.call(data[0], 'crm_status');
+            if (!hasCrmColumn) {
+              setNeedsMigration(true);
+              const localMap = readLocalCrmMap();
+              setBusinesses(
+                data.map((b) => ({
+                  ...b,
+                  ...(localMap[String(b.id)] || {}),
+                }))
+              );
+            } else {
+              setNeedsMigration(false);
+              setBusinesses(data);
+            }
+          }
+        });
     }
   }, [isAuthenticated]);
 
@@ -96,10 +270,117 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/admin/auth', { method: 'DELETE' });
+    } catch {
+      // continuar
+    }
+    setIsAuthenticated(false);
+  };
+
+  // Persiste cambios CRM / Plan vía API segura (con respaldo localStorage si falta migración SQL)
+  const updateBusinessCrm = async (business, payload, successLabel) => {
+    setSavingId(business.id);
+    const optimisticPatch = { ...payload };
+    if (payload.increment_contact) {
+      optimisticPatch.contact_count = (business.contact_count || 0) + 1;
+      delete optimisticPatch.increment_contact;
+    }
+
+    // Actualización optimista inmediata
+    setBusinesses((prev) =>
+      prev.map((item) => (item.id === business.id ? { ...item, ...optimisticPatch } : item))
+    );
+
+    try {
+      const res = await fetch('/api/admin/crm', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: business.id, ...payload }),
+      });
+      const json = await res.json();
+
+      if (res.ok && json?.ok && json.business) {
+        setBusinesses((prev) =>
+          prev.map((item) => (item.id === business.id ? { ...item, ...json.business } : item))
+        );
+        if (successLabel) showToast(successLabel);
+      } else if (json?.needsMigration) {
+        setNeedsMigration(true);
+        writeLocalCrmEntry(business.id, optimisticPatch);
+        if (successLabel) showToast(`${successLabel} (guardado local hasta ejecutar SQL)`);
+      } else {
+        writeLocalCrmEntry(business.id, optimisticPatch);
+        showToast(json?.error || 'Guardado en modo local');
+      }
+    } catch {
+      writeLocalCrmEntry(business.id, optimisticPatch);
+      showToast('Sin conexión al servidor — guardado local temporal');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleWhatsAppContactClick = (b) => {
+    const currentStatus = getEffectiveCrmStatus(b);
+    const nextStatus = currentStatus === 'sin_contactar' ? 'contactado' : currentStatus;
+    const nowIso = new Date().toISOString();
+    const followUpIso =
+      nextStatus === 'cliente_pro' || nextStatus === 'no_interesado' ? null : addDaysIso(3);
+
+    updateBusinessCrm(
+      b,
+      {
+        crm_status: nextStatus,
+        last_contacted_at: nowIso,
+        follow_up_at: followUpIso,
+        increment_contact: true,
+      },
+      `Registrado contacto con ${getHumanBusinessName(b.name)}`
+    );
+  };
+
+  const handleActivatePlan = (b, planType) => {
+    setOpenPlanMenuId(null);
+    if (planType === 'free') {
+      updateBusinessCrm(
+        b,
+        {
+          plan: 'free',
+          expires_at: null,
+          crm_status: 'contactado',
+        },
+        `${getHumanBusinessName(b.name)} pasado a Plan Gratis`
+      );
+      return;
+    }
+
+    const days = planType === 'pro' ? 30 : planType === 'pro_trimestral' ? 90 : 365;
+    const label =
+      planType === 'pro'
+        ? 'Pro Mensual (30 días)'
+        : planType === 'pro_trimestral'
+          ? 'Pro Trimestral (90 días)'
+          : 'VIP Anual (365 días)';
+
+    updateBusinessCrm(
+      b,
+      {
+        plan: planType,
+        isVerified: true,
+        expires_at: addDaysIso(days),
+        crm_status: 'cliente_pro',
+        follow_up_at: null,
+      },
+      `Activado ${label} en ${getHumanBusinessName(b.name)}`
+    );
+  };
+
   // Extract unique niches/rubros with counts
   const nichesList = useMemo(() => {
     const counts = {};
-    businesses.forEach(b => {
+    businesses.forEach((b) => {
       const niche = b.niche || b.category || 'Otros';
       counts[niche] = (counts[niche] || 0) + 1;
     });
@@ -109,67 +390,100 @@ export default function AdminDashboard() {
   // Extract unique cities with counts
   const citiesList = useMemo(() => {
     const counts = {};
-    businesses.forEach(b => {
+    businesses.forEach((b) => {
       const city = b.cityName || b.city || 'Otras';
       counts[city] = (counts[city] || 0) + 1;
     });
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
   }, [businesses]);
 
+  // CRM Metrics
+  const metrics = useMemo(() => {
+    let free = 0;
+    let paid = 0;
+    let sinContactar = 0;
+    let contactedToday = 0;
+    let activeReplies = 0;
+    let followUpsDue = 0;
+
+    for (const b of businesses) {
+      if (isPaidPlan(b.plan)) paid++;
+      else free++;
+
+      const st = getEffectiveCrmStatus(b);
+      if (st === 'sin_contactar') sinContactar++;
+      if (st === 'respondio' || st === 'interesado') activeReplies++;
+      if (isSameLocalDay(b.last_contacted_at)) contactedToday++;
+      if (isFollowUpDue(b)) followUpsDue++;
+    }
+
+    return { free, paid, sinContactar, contactedToday, activeReplies, followUpsDue };
+  }, [businesses]);
+
   // Filtered list
   const filteredBusinesses = useMemo(() => {
-    return businesses.filter(b => {
+    const base = businesses.filter((b) => {
+      // Modo Tanda Diaria Segura
+      if (dailyBatchOnly) {
+        if (getEffectiveCrmStatus(b) !== 'sin_contactar') return false;
+        if (!formatWhatsAppNumber(b.whatsappNumber || b.phone)) return false;
+      }
+
       // Plan filter
-      if (selectedPlan === 'free' && b.plan !== 'free' && b.plan !== 'gratis') return false;
-      if (
-        selectedPlan === 'premium' &&
-        b.plan !== 'pro' &&
-        b.plan !== 'pro_trimestral' &&
-        b.plan !== 'premium'
-      ) {
-        return false;
+      if (selectedPlan === 'free' && isPaidPlan(b.plan)) return false;
+      if (selectedPlan === 'premium' && !isPaidPlan(b.plan)) return false;
+
+      // CRM status filter
+      if (selectedCrmStatus === 'seguimiento_hoy') {
+        if (!isFollowUpDue(b)) return false;
+      } else if (selectedCrmStatus !== 'todos') {
+        if (getEffectiveCrmStatus(b) !== selectedCrmStatus) return false;
       }
 
       // Niche / Rubro filter
       if (selectedNiche !== 'todos') {
-        const bNiche = (b.niche || b.category || '').toLowerCase();
-        if (bNiche !== selectedNiche.toLowerCase() && !bNiche.includes(selectedNiche.toLowerCase())) {
+        const bNiche = normalizeText(b.niche || b.category);
+        const target = normalizeText(selectedNiche);
+        if (bNiche !== target && !bNiche.includes(target)) {
           return false;
         }
       }
 
       // City filter
       if (selectedCity !== 'todas') {
-        const bCity = (b.cityName || b.city || '').toLowerCase();
-        if (bCity !== selectedCity.toLowerCase()) {
+        const bCity = normalizeText(b.cityName || b.city);
+        if (bCity !== normalizeText(selectedCity)) {
           return false;
         }
       }
 
       // Search Query (insensible a mayúsculas y tildes)
       if (searchQuery.trim() !== '') {
-        const normalizeText = (str) =>
-          (str || '')
-            .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '');
         const q = normalizeText(searchQuery.trim());
         const matchesName = normalizeText(b.name).includes(q);
         const matchesPhone = normalizeText(b.whatsappNumber || b.phone).includes(q);
         const matchesCity = normalizeText(b.cityName || b.city).includes(q);
         const matchesNiche = normalizeText(b.niche || b.category).includes(q);
         const matchesAddress = normalizeText(b.address).includes(q);
-        if (!matchesName && !matchesPhone && !matchesCity && !matchesNiche && !matchesAddress) {
+        const matchesNotes = normalizeText(b.crm_notes).includes(q);
+        if (!matchesName && !matchesPhone && !matchesCity && !matchesNiche && !matchesAddress && !matchesNotes) {
           return false;
         }
       }
 
       return true;
     });
-  }, [businesses, selectedPlan, selectedNiche, selectedCity, searchQuery]);
 
-  const freeCount = useMemo(() => businesses.filter(b => b.plan === 'free' || b.plan === 'gratis').length, [businesses]);
-  const premiumCount = useMemo(() => businesses.filter(b => b.plan === 'pro' || b.plan === 'premium').length, [businesses]);
+    return dailyBatchOnly ? base.slice(0, DAILY_BATCH_SIZE) : base;
+  }, [
+    businesses,
+    dailyBatchOnly,
+    selectedPlan,
+    selectedCrmStatus,
+    selectedNiche,
+    selectedCity,
+    searchQuery,
+  ]);
 
   const getMarketingMessage = (b) => {
     let msg = customMessage;
@@ -199,10 +513,10 @@ export default function AdminDashboard() {
 
   const handleCopyAllPhones = () => {
     const phones = filteredBusinesses
-      .map(b => formatWhatsAppNumber(b.whatsappNumber || b.phone))
+      .map((b) => formatWhatsAppNumber(b.whatsappNumber || b.phone))
       .filter(Boolean)
       .join('\n');
-    
+
     if (phones) {
       navigator.clipboard.writeText(phones);
       setCopiedAll(true);
@@ -220,7 +534,7 @@ export default function AdminDashboard() {
             <div className="w-16 h-16 bg-blue-500/20 rounded-full flex items-center justify-center mx-auto mb-4 border border-blue-500/50">
               <ShieldCheckIcon className="w-8 h-8 text-blue-400" />
             </div>
-            <h2 className="text-2xl font-bold text-white">Panel de Ventas</h2>
+            <h2 className="text-2xl font-bold text-white">Panel CRM de Ventas</h2>
             <p className="text-sm text-slate-400 mt-2">Acceso restringido</p>
           </div>
           <input
@@ -232,9 +546,10 @@ export default function AdminDashboard() {
           />
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition-colors shadow-lg shadow-blue-500/30 cursor-pointer"
+            disabled={authChecking}
+            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-semibold transition-colors shadow-lg shadow-blue-500/30 cursor-pointer"
           >
-            Ingresar
+            {authChecking ? 'Validando...' : 'Ingresar'}
           </button>
         </form>
       </div>
@@ -242,23 +557,47 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen p-4 md:p-8 space-y-8 animate-fadeIn max-w-7xl mx-auto pt-24">
+    <div className="min-h-screen p-4 md:p-8 space-y-6 animate-fadeIn max-w-7xl mx-auto pt-24">
+      {/* Toast flotante */}
+      {toastMessage && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow-2xl border border-emerald-400/40">
+          ✅ {toastMessage}
+        </div>
+      )}
+
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#27354D] pb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#27354D] pb-5">
         <div>
-          <h1 className="text-3xl font-black text-white flex items-center gap-3">
-            <ShieldCheckIcon className="w-8 h-8 text-blue-400" />
-            CRM & Outreach DirectorioPY
+          <h1 className="text-2xl sm:text-3xl font-black text-white flex items-center gap-3">
+            <ShieldCheckIcon className="w-8 h-8 text-blue-400 shrink-0" />
+            Mini-CRM & Ventas DirectorioPY
           </h1>
-          <p className="text-slate-400 mt-1 text-sm">
-            Gestión de prospectos, filtrado por rubros y contacto directo por WhatsApp.
+          <p className="text-slate-400 mt-1 text-xs sm:text-sm">
+            Seguimiento de contactos, tandas diarias seguras por WhatsApp y activación de planes SIPAP en 1 clic.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={() => {
+              setDailyBatchOnly(!dailyBatchOnly);
+              if (!dailyBatchOnly) {
+                setSelectedCrmStatus('todos');
+                setSelectedPlan('free');
+              }
+            }}
+            className={`px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center gap-2 cursor-pointer border ${
+              dailyBatchOnly
+                ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/20'
+                : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/40'
+            }`}
+            title="Muestra los próximos 20 comercios sin contactar con WhatsApp válido"
+          >
+            <span>🚀 {dailyBatchOnly ? 'Viendo Tanda Segura (20)' : 'Tanda de Hoy (20 sin contactar)'}</span>
+          </button>
+
           <button
             onClick={handleCopyAllPhones}
-            className="px-4 py-2.5 rounded-xl bg-[#1E293B] hover:bg-[#27354D] border border-[#334155] text-slate-200 hover:text-white font-bold text-xs transition-all flex items-center gap-2 cursor-pointer shadow-sm"
-            title="Copiar lista de números filtrados para Excel o difusión"
+            className="px-3.5 py-2.5 rounded-xl bg-[#1E293B] hover:bg-[#27354D] border border-[#334155] text-slate-200 hover:text-white font-bold text-xs transition-all flex items-center gap-2 cursor-pointer"
           >
             {copiedAll ? (
               <>
@@ -266,38 +605,112 @@ export default function AdminDashboard() {
                 <span className="text-green-400">¡Copiados ({filteredBusinesses.length})!</span>
               </>
             ) : (
-              <>
-                <span>📋 Copiar Teléfonos ({filteredBusinesses.length})</span>
-              </>
+              <span>📋 Copiar Teléfonos ({filteredBusinesses.length})</span>
             )}
           </button>
+
           <button
-            onClick={() => setIsAuthenticated(false)}
-            className="px-4 py-2.5 rounded-xl bg-[#151F32] border border-[#27354D] text-slate-300 hover:text-white transition-colors text-xs font-semibold cursor-pointer"
+            onClick={handleLogout}
+            className="px-3.5 py-2.5 rounded-xl bg-[#151F32] border border-[#27354D] text-slate-300 hover:text-white transition-colors text-xs font-semibold cursor-pointer"
           >
             Cerrar Sesión
           </button>
         </div>
       </div>
 
-      {/* Metrics Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="glass-panel p-4 rounded-2xl border border-[#27354D]">
-          <p className="text-xs text-slate-400 font-semibold uppercase">Total Comercios</p>
-          <p className="text-2xl font-black text-white mt-1">{businesses.length}</p>
+      {/* Aviso si falta correr supabase_migration_crm.sql */}
+      {needsMigration && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="font-bold text-amber-300">
+              ⚠️ Modo local temporal activo: faltan las columnas CRM en Supabase
+            </p>
+            <p className="text-amber-100/80 mt-0.5">
+              Tus cambios se están guardando en este navegador. Para sincronizarlos en Supabase entre todos tus dispositivos, ejecutá el archivo{' '}
+              <code className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">supabase_migration_crm.sql</code> en el SQL Editor de Supabase y recargá la página.
+            </p>
+          </div>
         </div>
-        <div className="glass-panel p-4 rounded-2xl border border-amber-500/30 bg-amber-500/5">
-          <p className="text-xs text-amber-400 font-semibold uppercase">Leads Gratuitos</p>
-          <p className="text-2xl font-black text-amber-400 mt-1">{freeCount}</p>
+      )}
+
+      {/* Funnel Metrics Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setDailyBatchOnly(false);
+            setSelectedCrmStatus('todos');
+            setSelectedPlan('all');
+          }}
+          className="glass-panel p-3.5 rounded-2xl border border-[#27354D] text-left hover:border-slate-500 transition-colors cursor-pointer"
+        >
+          <p className="text-[11px] text-slate-400 font-semibold uppercase">Total Comercios</p>
+          <p className="text-2xl font-black text-white mt-0.5">{businesses.length}</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setDailyBatchOnly(false);
+            setSelectedCrmStatus('sin_contactar');
+            setSelectedPlan('all');
+          }}
+          className="glass-panel p-3.5 rounded-2xl border border-slate-600/40 text-left hover:border-slate-400 transition-colors cursor-pointer"
+        >
+          <p className="text-[11px] text-slate-300 font-semibold uppercase">Sin Contactar</p>
+          <p className="text-2xl font-black text-slate-200 mt-0.5">{metrics.sinContactar}</p>
+        </button>
+
+        <div className="glass-panel p-3.5 rounded-2xl border border-blue-500/30 bg-blue-500/5">
+          <p className="text-[11px] text-blue-300 font-semibold uppercase">Contactados Hoy</p>
+          <p className="text-2xl font-black text-blue-400 mt-0.5">
+            {metrics.contactedToday}
+            <span className="text-xs font-semibold text-slate-400"> / {DAILY_SAFE_LIMIT}</span>
+          </p>
         </div>
-        <div className="glass-panel p-4 rounded-2xl border border-blue-500/30 bg-blue-500/5">
-          <p className="text-xs text-blue-400 font-semibold uppercase">Clientes VIP / Pro</p>
-          <p className="text-2xl font-black text-blue-400 mt-1">{premiumCount}</p>
-        </div>
-        <div className="glass-panel p-4 rounded-2xl border border-green-500/30 bg-green-500/5">
-          <p className="text-xs text-green-400 font-semibold uppercase">Filtrados Listos</p>
-          <p className="text-2xl font-black text-green-400 mt-1">{filteredBusinesses.length}</p>
-        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setDailyBatchOnly(false);
+            setSelectedCrmStatus('interesado');
+            setSelectedPlan('all');
+          }}
+          className="glass-panel p-3.5 rounded-2xl border border-amber-500/30 bg-amber-500/5 text-left hover:border-amber-400 transition-colors cursor-pointer"
+        >
+          <p className="text-[11px] text-amber-300 font-semibold uppercase">Respondieron / Calientes</p>
+          <p className="text-2xl font-black text-amber-400 mt-0.5">{metrics.activeReplies}</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setDailyBatchOnly(false);
+            setSelectedCrmStatus('seguimiento_hoy');
+            setSelectedPlan('all');
+          }}
+          className={`glass-panel p-3.5 rounded-2xl border text-left transition-colors cursor-pointer ${
+            metrics.followUpsDue > 0
+              ? 'border-rose-500/50 bg-rose-500/10 hover:border-rose-400'
+              : 'border-[#27354D] hover:border-slate-500'
+          }`}
+        >
+          <p className="text-[11px] text-rose-300 font-semibold uppercase">Seguimiento Hoy</p>
+          <p className="text-2xl font-black text-rose-400 mt-0.5">{metrics.followUpsDue}</p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setDailyBatchOnly(false);
+            setSelectedCrmStatus('todos');
+            setSelectedPlan('premium');
+          }}
+          className="glass-panel p-3.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 text-left hover:border-emerald-400 transition-colors cursor-pointer"
+        >
+          <p className="text-[11px] text-emerald-300 font-semibold uppercase">Clientes Pro / VIP</p>
+          <p className="text-2xl font-black text-emerald-400 mt-0.5">{metrics.paid}</p>
+        </button>
       </div>
 
       {/* Message Customization Box */}
@@ -305,37 +718,38 @@ export default function AdminDashboard() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <SparklesIcon className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-bold text-white">Mensaje de WhatsApp a Enviar</h3>
+            <h2 className="text-base font-bold text-white">Mensaje de WhatsApp a Enviar</h2>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsEditorOpen(!isEditorOpen)}
-              className="text-xs text-amber-400 hover:text-amber-300 font-bold px-3 py-1.5 rounded-lg bg-amber-400/10 border border-amber-400/20 cursor-pointer"
-            >
-              {isEditorOpen ? 'Ocultar Editor' : '✏️ Personalizar Mensaje / Plantillas'}
-            </button>
-          </div>
+          <button
+            onClick={() => setIsEditorOpen(!isEditorOpen)}
+            className="text-xs text-amber-400 hover:text-amber-300 font-bold px-3 py-1.5 rounded-lg bg-amber-400/10 border border-amber-400/20 cursor-pointer self-start sm:self-auto"
+          >
+            {isEditorOpen ? 'Ocultar Plantillas' : '✏️ Elegir Plantilla / Editar Mensaje'}
+          </button>
         </div>
 
-        {/* Current active message preview */}
-        <div className="p-3.5 rounded-xl bg-[#0B1120] border border-[#27354D]/80 text-sm text-slate-200">
-          <p className="italic text-slate-300 whitespace-pre-line">
-            "{customMessage}"
-          </p>
+        <div className="p-3.5 rounded-xl bg-[#0B1120] border border-[#27354D]/80 text-xs sm:text-sm text-slate-200">
+          <p className="italic text-slate-300 whitespace-pre-line">&ldquo;{customMessage}&rdquo;</p>
           <p className="text-[11px] text-slate-500 mt-2">
-            * Variables disponibles: <code className="text-amber-400">{'{nombre_corto}'}</code> (limpia el texto de Google Maps), <code className="text-amber-400">{'{link_muestra}'}</code> (Mini-Web con banner para el dueño), <code className="text-amber-400">{'{link_miniweb}'}</code> (link limpio para clientes), <code className="text-amber-400">{'{ciudad}'}</code>, <code className="text-amber-400">{'{rubro}'}</code>, <code className="text-amber-400">{'{visitas}'}</code> y <code className="text-amber-400">{'{clics}'}</code>.
+            Variables: <code className="text-amber-400">{'{nombre_corto}'}</code>,{' '}
+            <code className="text-amber-400">{'{link_muestra}'}</code>,{' '}
+            <code className="text-amber-400">{'{link_miniweb}'}</code>,{' '}
+            <code className="text-amber-400">{'{ciudad}'}</code>,{' '}
+            <code className="text-amber-400">{'{rubro}'}</code>,{' '}
+            <code className="text-amber-400">{'{visitas}'}</code> y{' '}
+            <code className="text-amber-400">{'{clics}'}</code>.
           </p>
         </div>
 
-        {/* Expandable editor & template selector */}
         {isEditorOpen && (
           <div className="space-y-4 pt-3 border-t border-[#27354D]/60 animate-fadeIn">
             <div>
-              <label className="text-xs font-bold text-slate-300 mb-2 block">Elegir Plantilla Rápida:</label>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <label className="text-xs font-bold text-slate-300 mb-2 block">Plantillas listas para cada etapa:</label>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {TEMPLATES.map((tmpl) => (
                   <button
                     key={tmpl.id}
+                    type="button"
                     onClick={() => setCustomMessage(tmpl.text)}
                     className={`p-3 rounded-xl text-left text-xs transition-all border cursor-pointer ${
                       customMessage === tmpl.text
@@ -351,14 +765,15 @@ export default function AdminDashboard() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-300 mb-1.5 block">O redactar tu propio mensaje:</label>
+              <label className="text-xs font-bold text-slate-300 mb-1.5 block">Personalizar texto:</label>
               <textarea
-                rows={3}
+                rows={4}
                 value={customMessage}
                 onChange={(e) => setCustomMessage(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl bg-[#0F172A] border border-[#27354D] text-white text-sm focus:outline-none focus:border-blue-500 font-sans"
               />
               <button
+                type="button"
                 onClick={() => setCustomMessage(DEFAULT_MESSAGE)}
                 className="text-xs text-slate-400 hover:text-slate-200 mt-1 cursor-pointer underline"
               >
@@ -371,25 +786,68 @@ export default function AdminDashboard() {
 
       {/* Filter Toolbar */}
       <div className="glass-panel p-5 rounded-2xl border border-[#27354D] space-y-4">
-        <div className="flex items-center gap-2 pb-2 border-b border-[#27354D]/50">
-          <FilterIcon className="w-5 h-5 text-blue-400" />
-          <h3 className="text-sm font-bold text-white uppercase tracking-wider">Filtros de Búsqueda y Segmentación</h3>
+        <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#27354D]/50">
+          <div className="flex items-center gap-2">
+            <FilterIcon className="w-5 h-5 text-blue-400" />
+            <h2 className="text-sm font-bold text-white uppercase tracking-wider">Filtros CRM y Búsqueda</h2>
+          </div>
+          {(selectedNiche !== 'todos' ||
+            selectedCity !== 'todas' ||
+            selectedPlan !== 'all' ||
+            selectedCrmStatus !== 'todos' ||
+            dailyBatchOnly ||
+            searchQuery) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedNiche('todos');
+                setSelectedCity('todas');
+                setSelectedPlan('all');
+                setSelectedCrmStatus('todos');
+                setDailyBatchOnly(false);
+                setSearchQuery('');
+              }}
+              className="text-xs text-amber-400 hover:text-amber-300 font-bold underline cursor-pointer"
+            >
+              Limpiar Filtros
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Search text */}
           <div className="relative">
             <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
-              placeholder="Buscar nombre o teléfono..."
+              placeholder="Buscar nombre, teléfono o nota..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0F172A] border border-[#27354D] text-white text-xs sm:text-sm focus:outline-none focus:border-blue-500"
             />
           </div>
 
-          {/* Rubro / Tipo de local / Niche */}
+          {/* Estado CRM */}
+          <div>
+            <select
+              value={selectedCrmStatus}
+              onChange={(e) => {
+                setDailyBatchOnly(false);
+                setSelectedCrmStatus(e.target.value);
+              }}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0F172A] border border-[#27354D] text-white text-xs sm:text-sm focus:outline-none focus:border-blue-500 cursor-pointer"
+            >
+              <option value="todos">📌 Todos los Estados CRM</option>
+              <option value="seguimiento_hoy">🔔 Seguimiento Vencido ({metrics.followUpsDue})</option>
+              {CRM_STATUSES.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Rubro */}
           <div>
             <select
               value={selectedNiche}
@@ -421,70 +879,35 @@ export default function AdminDashboard() {
             </select>
           </div>
 
-          {/* Plan / Tipo de cliente */}
+          {/* Plan */}
           <div>
             <select
               value={selectedPlan}
               onChange={(e) => setSelectedPlan(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl bg-[#0F172A] border border-[#27354D] text-white text-xs sm:text-sm focus:outline-none focus:border-blue-500 cursor-pointer"
             >
-              <option value="free">🎯 Solo Leads Gratuitos ({freeCount})</option>
-              <option value="all">🌐 Todos los Comercios ({businesses.length})</option>
-              <option value="premium">⭐ Solo Clientes VIP ({premiumCount})</option>
+              <option value="all">🌐 Todos los Planes ({businesses.length})</option>
+              <option value="free">🎯 Solo Gratuitos ({metrics.free})</option>
+              <option value="premium">⭐ Solo Pro / VIP ({metrics.paid})</option>
             </select>
           </div>
         </div>
-
-        {/* Active Filter Chips / Reset */}
-        {(selectedNiche !== 'todos' || selectedCity !== 'todas' || selectedPlan !== 'free' || searchQuery) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-slate-400 font-semibold">Filtros activos:</span>
-              {selectedNiche !== 'todos' && (
-                <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 font-medium border border-blue-500/30">
-                  Rubro: {selectedNiche}
-                </span>
-              )}
-              {selectedCity !== 'todas' && (
-                <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-medium border border-amber-500/30">
-                  Ciudad: {selectedCity}
-                </span>
-              )}
-              {selectedPlan !== 'free' && (
-                <span className="px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 font-medium border border-purple-500/30">
-                  Plan: {selectedPlan}
-                </span>
-              )}
-              {searchQuery && (
-                <span className="px-2.5 py-1 rounded-full bg-slate-700 text-slate-200">
-                  Texto: "{searchQuery}"
-                </span>
-              )}
-            </div>
-            <button
-              onClick={() => {
-                setSelectedNiche('todos');
-                setSelectedCity('todas');
-                setSelectedPlan('free');
-                setSearchQuery('');
-              }}
-              className="text-amber-400 hover:text-amber-300 font-bold underline cursor-pointer"
-            >
-              Limpiar Filtros
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Businesses Grid */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <span>Comercios Listados</span>
+            <span>{dailyBatchOnly ? 'Tanda Diaria Segura' : 'Comercios Listados'}</span>
             <span className="text-sm font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
               {filteredBusinesses.length} resultados
             </span>
           </h2>
+          {dailyBatchOnly && (
+            <span className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
+              Al hacer clic en WhatsApp se marca automáticamente como Contactado y programa seguimiento en 3 días.
+            </span>
+          )}
         </div>
 
         {loading ? (
@@ -492,80 +915,147 @@ export default function AdminDashboard() {
             Cargando comercios de Supabase...
           </div>
         ) : filteredBusinesses.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredBusinesses.map((b) => {
               const waNumber = formatWhatsAppNumber(b.whatsappNumber || b.phone);
               const message = getMarketingMessage(b);
-              const isPaid = b.plan === 'pro' || b.plan === 'premium';
+              const isPaid = isPaidPlan(b.plan);
               const isExpired = Boolean(isPaid && b.expires_at && new Date() > new Date(b.expires_at));
               const expiresLabel = b.expires_at
-                ? new Date(b.expires_at).toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                ? new Date(b.expires_at).toLocaleDateString('es-PY', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                  })
                 : null;
+              const crmStatus = getEffectiveCrmStatus(b);
+              const statusMeta = CRM_STATUS_MAP[crmStatus] || CRM_STATUSES[0];
+              const dueFollowUp = isFollowUpDue(b);
+              const isSaving = savingId === b.id;
 
               return (
-                <div 
-                  key={b.id} 
+                <div
+                  key={b.id}
                   className={`glass-panel p-5 rounded-2xl flex flex-col justify-between h-full space-y-4 transition-all hover:border-blue-500/50 ${
-                    isPaid ? 'border-amber-500/40 bg-amber-500/5' : ''
+                    isPaid
+                      ? 'border-amber-500/40 bg-amber-500/5'
+                      : dueFollowUp
+                        ? 'border-rose-500/40 bg-rose-500/5'
+                        : ''
                   }`}
                 >
-                  <div>
-                    <div className="flex items-start gap-3.5 mb-3">
-                      <img 
-                        src={b.image || 'https://images.unsplash.com/photo-1570042707223-93ef6bf7a303?auto=format&fit=crop&w=800&q=80'} 
-                        alt={b.name} 
-                        className="w-13 h-13 rounded-full object-cover border-2 border-[#27354D] flex-shrink-0"
+                  <div className="space-y-3">
+                    {/* Top row: avatar + title + plan */}
+                    <div className="flex items-start gap-3">
+                      <img
+                        src={
+                          b.image ||
+                          'https://images.unsplash.com/photo-1570042707223-93ef6bf7a303?auto=format&fit=crop&w=800&q=80'
+                        }
+                        alt={b.name}
+                        className="w-12 h-12 rounded-full object-cover border-2 border-[#27354D] shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-base font-bold text-white leading-tight truncate">{b.name}</h3>
+                        <div className="flex items-center gap-1.5">
+                          <h3 className="text-sm sm:text-base font-bold text-white leading-tight truncate">
+                            {b.name}
+                          </h3>
                           {isPaid && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded font-black bg-amber-400 text-slate-950 uppercase">
-                              {b.plan}
+                            <span className="text-[10px] px-1.5 py-0.5 rounded font-black bg-amber-400 text-slate-950 uppercase shrink-0">
+                              {b.plan === 'pro_trimestral' ? 'PRO 3M' : b.plan}
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                          <span className="text-[11px] bg-blue-500/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded font-semibold">
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="text-[10px] bg-blue-500/20 text-blue-300 border border-blue-500/30 px-2 py-0.5 rounded font-semibold">
                             {b.niche || b.category}
                           </span>
-                          <span className="text-[11px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-medium">
+                          <span className="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-medium">
                             {b.cityName || b.city}
                           </span>
                           {isExpired ? (
-                            <span
-                              className="text-[10px] bg-red-500/20 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold"
-                              title="Plan vencido: la web lo muestra como Free hasta renovar expires_at en Supabase"
-                            >
+                            <span className="text-[10px] bg-red-500/20 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">
                               ⚠️ Vencido ({expiresLabel})
                             </span>
                           ) : b.isVerified ? (
                             <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-bold">
-                              ✅ Verificado{expiresLabel ? ` (vence ${expiresLabel})` : ''}
+                              ✅ Verificado{expiresLabel ? ` (${expiresLabel})` : ''}
                             </span>
-                          ) : isPaid ? (
-                            <span
-                              className="text-[10px] bg-orange-500/20 text-orange-300 border border-orange-500/40 px-2 py-0.5 rounded font-bold"
-                              title="Falta activar isVerified en Supabase para posicionar arriba"
-                            >
-                              ⏳ Pendiente (sin posicionar)
-                            </span>
-                          ) : (
-                            <span className="text-[10px] bg-slate-800/90 text-slate-400 border border-slate-700 px-2 py-0.5 rounded font-medium">
-                              ⏳ Pendiente
-                            </span>
-                          )}
+                          ) : null}
                         </div>
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 text-xs text-slate-300 mt-2">
+                    {/* CRM Status & Follow-up strip */}
+                    <div className="p-2.5 rounded-xl bg-[#0B1120] border border-[#27354D] space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor={`crm-status-${b.id}`} className="text-[10px] uppercase font-bold text-slate-400">
+                          Estado CRM
+                        </label>
+                        <select
+                          id={`crm-status-${b.id}`}
+                          value={crmStatus}
+                          disabled={isSaving}
+                          onChange={(e) => {
+                            const next = e.target.value;
+                            updateBusinessCrm(
+                              b,
+                              {
+                                crm_status: next,
+                                ...(next === 'cliente_pro' || next === 'no_interesado'
+                                  ? { follow_up_at: null }
+                                  : {}),
+                              },
+                              `Estado actualizado a "${CRM_STATUS_MAP[next]?.short || next}"`
+                            );
+                          }}
+                          className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer focus:outline-none ${statusMeta.badgeClass}`}
+                        >
+                          {CRM_STATUSES.map((st) => (
+                            <option key={st.id} value={st.id} className="bg-[#0F172A] text-white">
+                              {st.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-slate-400">
+                        <span>
+                          {b.last_contacted_at
+                            ? `Últ. contacto: ${formatShortDate(b.last_contacted_at)}${b.contact_count ? ` (${b.contact_count}x)` : ''}`
+                            : 'Nunca contactado'}
+                        </span>
+                        {b.follow_up_at && (
+                          <span
+                            className={`px-2 py-0.5 rounded font-bold ${
+                              dueFollowUp
+                                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                                : 'bg-slate-800 text-slate-300'
+                            }`}
+                          >
+                            {dueFollowUp ? '🔔 Hoy: ' : '⏰ Seg.: '}
+                            {formatShortDate(b.follow_up_at)}
+                          </span>
+                        )}
+                      </div>
+
+                      {b.crm_notes && openNotesId !== b.id && (
+                        <p className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5 line-clamp-2">
+                          📝 {b.crm_notes}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Contact info + metrics */}
+                    <div className="space-y-1 text-xs text-slate-300">
                       <p className="flex items-center gap-2">
-                        <MapPinIcon className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
-                        <span className="truncate">{b.cityName || b.city} - {b.address || 'Sin dirección'}</span>
+                        <MapPinIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span className="truncate">
+                          {b.cityName || b.city} - {b.address || 'Sin dirección'}
+                        </span>
                       </p>
                       <p className="flex items-center gap-2 font-mono">
-                        <PhoneIcon className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+                        <PhoneIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                         <span>{b.whatsappNumber || b.phone || 'Sin teléfono'}</span>
                       </p>
                       <div className="flex items-center gap-2 pt-1">
@@ -577,28 +1067,141 @@ export default function AdminDashboard() {
                         </span>
                       </div>
                     </div>
+
+                    {/* Expandable Notes Box */}
+                    {openNotesId === b.id && (
+                      <div className="p-3 rounded-xl bg-[#0B1120] border border-blue-500/40 space-y-2">
+                        <textarea
+                          rows={2}
+                          placeholder="Ej: Pidió info, volver a escribir el viernes..."
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          className="w-full px-2.5 py-2 rounded-lg bg-[#0F172A] border border-[#27354D] text-xs text-white focus:outline-none focus:border-blue-500"
+                        />
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setOpenNotesId(null)}
+                            className="text-[11px] text-slate-400 hover:text-white px-2 py-1 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => {
+                              updateBusinessCrm(b, { crm_notes: noteDraft.trim() }, 'Nota guardada');
+                              setOpenNotesId(null);
+                            }}
+                            className="text-[11px] font-bold bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded-lg cursor-pointer"
+                          >
+                            Guardar nota
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Expandable Quick Plan Activation Box */}
+                    {openPlanMenuId === b.id && (
+                      <div className="p-3 rounded-xl bg-[#0B1120] border border-amber-500/40 space-y-2">
+                        <p className="text-[11px] font-bold text-amber-300">Activar / Cambiar Plan en 1 clic:</p>
+                        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => handleActivatePlan(b, 'pro')}
+                            className="py-1.5 px-2 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-blue-200 font-bold cursor-pointer"
+                          >
+                            Pro 1 Mes (Gs. 67k)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleActivatePlan(b, 'pro_trimestral')}
+                            className="py-1.5 px-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 font-bold cursor-pointer"
+                          >
+                            Pro 3 Meses (Gs. 160k)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleActivatePlan(b, 'premium')}
+                            className="py-1.5 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-200 font-bold cursor-pointer"
+                          >
+                            VIP 1 Año (Gs. 560k)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleActivatePlan(b, 'free')}
+                            className="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 font-bold cursor-pointer"
+                          >
+                            Pasar a Gratis
+                          </button>
+                        </div>
+                        <div className="flex items-center justify-between pt-1 border-t border-[#1E293B]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenPlanMenuId(null);
+                              updateBusinessCrm(
+                                b,
+                                { isVerified: !b.isVerified },
+                                !b.isVerified ? 'Insignia Verificada activada' : 'Insignia Verificada removida'
+                              );
+                            }}
+                            className="text-[11px] font-semibold text-emerald-400 hover:underline cursor-pointer"
+                          >
+                            {b.isVerified ? 'Quitar verificación' : '✅ Solo verificar identidad'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setOpenPlanMenuId(null)}
+                            className="text-[11px] text-slate-400 hover:text-white cursor-pointer"
+                          >
+                            Cerrar
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
+
+                  {/* Action Buttons */}
+                  <div className="space-y-2 pt-2 border-t border-[#1E293B]">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <a
                         href={getMiniWebPath(b, { isSample: true })}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-2 px-2.5 rounded-xl bg-[#151F32] hover:bg-[#1E293B] border border-[#27354D] text-blue-300 font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors"
-                        title="Abrir vista previa de la Mini-Web tal como la verá el dueño"
+                        className="py-1.5 px-2 rounded-xl bg-[#151F32] hover:bg-[#1E293B] border border-[#27354D] text-blue-300 font-bold text-[11px] flex items-center justify-center gap-1 transition-colors"
                       >
                         <GlobeIcon className="w-3.5 h-3.5" />
-                        <span>Ver Mini-Web</span>
+                        <span>Muestra</span>
                       </a>
                       <button
                         type="button"
                         onClick={() => handleCopyMiniWebLink(b)}
-                        className="py-2 px-2.5 rounded-xl bg-[#151F32] hover:bg-[#1E293B] border border-[#27354D] text-slate-200 font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                        title="Copiar enlace limpio de la Mini-Web"
+                        className="py-1.5 px-2 rounded-xl bg-[#151F32] hover:bg-[#1E293B] border border-[#27354D] text-slate-200 font-bold text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer"
                       >
                         <CopyIcon className="w-3.5 h-3.5 text-amber-400" />
                         <span>{copiedBusinessId === b.id ? '¡Copiado!' : 'Copiar Link'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (openNotesId === b.id) {
+                            setOpenNotesId(null);
+                          } else {
+                            setOpenNotesId(b.id);
+                            setNoteDraft(b.crm_notes || '');
+                          }
+                        }}
+                        className="py-1.5 px-2 rounded-xl bg-[#151F32] hover:bg-[#1E293B] border border-[#27354D] text-slate-200 font-bold text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <span>📝 {b.crm_notes ? 'Editar Nota' : 'Nota'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOpenPlanMenuId(openPlanMenuId === b.id ? null : b.id)}
+                        className="py-1.5 px-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-bold text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <span>⚡ Plan / VIP</span>
                       </button>
                     </div>
 
@@ -607,10 +1210,11 @@ export default function AdminDashboard() {
                         href={`https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-green-500 to-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:from-green-400 hover:to-emerald-400 transition-all shadow-lg shadow-green-500/20 cursor-pointer active:scale-98"
+                        onClick={() => handleWhatsAppContactClick(b)}
+                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-green-500 to-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 hover:from-green-400 hover:to-emerald-400 transition-all shadow-lg shadow-green-500/20 cursor-pointer"
                       >
                         <WhatsAppIcon className="w-4 h-4" />
-                        Contactar por WhatsApp
+                        <span>Contactar por WhatsApp</span>
                       </a>
                     ) : (
                       <div className="w-full py-2.5 rounded-xl bg-slate-800 text-slate-500 font-bold text-xs text-center">
@@ -624,19 +1228,23 @@ export default function AdminDashboard() {
           </div>
         ) : (
           <div className="col-span-full py-16 text-center text-slate-400 bg-[#151F32]/50 rounded-2xl border border-[#27354D]">
-            <p className="text-lg font-bold text-white mb-1">No se encontraron comercios con los filtros seleccionados.</p>
-            <p className="text-sm text-slate-400">Prueba cambiando el rubro, la ciudad o limpiando la búsqueda.</p>
+            <p className="text-lg font-bold text-white mb-1">
+              No se encontraron comercios con los filtros seleccionados.
+            </p>
+            <p className="text-sm text-slate-400">
+              Probá cambiando el estado CRM, el rubro, la ciudad o limpiando la búsqueda.
+            </p>
           </div>
         )}
       </div>
 
       {/* Historial VIP / Clientes Pagos */}
       {premiumBusinessesList(businesses).length > 0 && (
-        <div className="pt-12 border-t border-[#27354D]">
-          <div className="mb-6">
+        <div className="pt-10 border-t border-[#27354D]">
+          <div className="mb-5">
             <h2 className="text-2xl font-bold text-white">Historial de Clientes VIP / Pro</h2>
             <p className="text-slate-400 mt-1 text-sm">
-              Comercios que ya tienen un plan pago activo ({premiumBusinessesList(businesses).length} clientes).
+              Comercios con plan pago ({premiumBusinessesList(businesses).length} clientes).
             </p>
           </div>
 
@@ -649,7 +1257,7 @@ export default function AdminDashboard() {
                     <th className="px-6 py-4 font-bold">Rubro</th>
                     <th className="px-6 py-4 font-bold">Plan</th>
                     <th className="px-6 py-4 font-bold">Estado</th>
-                    <th className="px-6 py-4 font-bold">Fecha Registro</th>
+                    <th className="px-6 py-4 font-bold">Vencimiento</th>
                     <th className="px-6 py-4 font-bold">Contacto</th>
                   </tr>
                 </thead>
@@ -658,7 +1266,11 @@ export default function AdminDashboard() {
                     <tr key={b.id} className="hover:bg-[#1E293B]/50 transition-colors">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <img src={b.image} alt={b.name} className="w-9 h-9 rounded-full object-cover border border-[#27354D]" />
+                          <img
+                            src={b.image}
+                            alt={b.name}
+                            className="w-9 h-9 rounded-full object-cover border border-[#27354D]"
+                          />
                           <div>
                             <p className="text-white font-bold">{b.name}</p>
                             <p className="text-xs text-slate-500">{b.cityName || b.city}</p>
@@ -669,14 +1281,20 @@ export default function AdminDashboard() {
                         {b.niche || b.category}
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${b.plan === 'premium' ? 'bg-amber-500/20 text-amber-400' : 'bg-blue-500/20 text-blue-400'}`}>
+                        <span
+                          className={`px-2 py-1 rounded text-xs font-bold uppercase ${
+                            b.plan === 'premium'
+                              ? 'bg-amber-500/20 text-amber-400'
+                              : 'bg-blue-500/20 text-blue-400'
+                          }`}
+                        >
                           {b.plan}
                         </span>
                       </td>
                       <td className="px-6 py-4">
                         {b.expires_at && new Date() > new Date(b.expires_at) ? (
                           <span className="px-2 py-1 rounded text-xs font-bold bg-red-500/20 text-red-300 border border-red-500/30 whitespace-nowrap">
-                            ⚠️ Vencido ({new Date(b.expires_at).toLocaleDateString('es-PY')})
+                            ⚠️ Vencido
                           </span>
                         ) : b.isVerified ? (
                           <span className="px-2 py-1 rounded text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
@@ -689,16 +1307,18 @@ export default function AdminDashboard() {
                         )}
                       </td>
                       <td className="px-6 py-4 text-slate-400 text-xs">
-                        {new Date(b.created_at).toLocaleDateString('es-PY', {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric'
-                        })}
+                        {b.expires_at
+                          ? new Date(b.expires_at).toLocaleDateString('es-PY', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })
+                          : 'Sin fecha'}
                       </td>
                       <td className="px-6 py-4">
-                        <a 
-                          href={`https://wa.me/${formatWhatsAppNumber(b.whatsappNumber || b.phone)}`} 
-                          target="_blank" 
+                        <a
+                          href={`https://wa.me/${formatWhatsAppNumber(b.whatsappNumber || b.phone)}`}
+                          target="_blank"
                           rel="noopener noreferrer"
                           className="text-green-400 hover:text-green-300 flex items-center gap-1 font-semibold text-xs"
                         >
@@ -718,6 +1338,5 @@ export default function AdminDashboard() {
 }
 
 function premiumBusinessesList(businesses) {
-  return (businesses || []).filter(b => b.plan === 'pro' || b.plan === 'premium');
+  return businesses.filter((b) => isPaidPlan(b.plan));
 }
-
