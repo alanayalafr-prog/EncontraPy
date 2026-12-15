@@ -7,6 +7,11 @@
 ALTER TABLE businesses
   ADD COLUMN IF NOT EXISTS catalog jsonb DEFAULT '[]'::jsonb;
 
+-- Eliminar la versión anterior de 11 parámetros para evitar sobrecarga ambigua en PostgREST
+DROP FUNCTION IF EXISTS admin_update_business_crm(
+  bigint, text, text, timestamptz, timestamptz, boolean, boolean, text, boolean, timestamptz, boolean
+);
+
 -- Reemplaza/actualiza la función segura de /admin para soportar catálogo, logo e Instagram
 CREATE OR REPLACE FUNCTION admin_update_business_crm(
   p_id bigint,
