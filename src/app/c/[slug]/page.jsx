@@ -23,8 +23,6 @@ import {
   buildLocalBusinessSchema,
   getAbsoluteImageUrl,
   isDemoBusiness,
-  processActiveBusinesses,
-  sortBusinessesRecommended,
 } from '@/utils/seoData';
 import { CATEGORIES } from '@/data/businesses';
 
@@ -36,6 +34,14 @@ function isSampleMode(searchParams) {
     searchParams?.muestra === '1' ||
     searchParams?.muestra === 'true' ||
     searchParams?.preview === '1'
+  );
+}
+
+function isCatalogDemoMode(searchParams) {
+  return (
+    searchParams?.catalogo === 'demo' ||
+    searchParams?.catalogo === '1' ||
+    isSampleMode(searchParams)
   );
 }
 
@@ -77,6 +83,7 @@ export async function generateMetadata({ params, searchParams }) {
   const { slug } = await params;
   const resolvedSearchParams = await searchParams;
   const isSample = isSampleMode(resolvedSearchParams);
+  const isCatalogDemo = isCatalogDemoMode(resolvedSearchParams);
   const rawBusiness = await findBusinessBySlug(slug);
 
   if (!rawBusiness) {
@@ -101,7 +108,7 @@ export async function generateMetadata({ params, searchParams }) {
     alternates: {
       canonical: canonicalUrl,
     },
-    ...(isSample ? { robots: { index: false, follow: true } } : {}),
+    ...(isSample || isCatalogDemo ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: `${displayName} — ${city} | DirectorioPY`,
       description: seoDescription,
@@ -129,6 +136,7 @@ export default async function MiniWebPage({ params, searchParams }) {
   const { slug } = await params;
   const resolvedSearchParams = await searchParams;
   const isSample = isSampleMode(resolvedSearchParams);
+  const isCatalogDemo = isCatalogDemoMode(resolvedSearchParams);
 
   const rawBusiness = await findBusinessBySlug(slug);
   if (!rawBusiness) {
@@ -143,22 +151,16 @@ export default async function MiniWebPage({ params, searchParams }) {
 
   const business = applyPlanExpiration(rawBusiness);
 
-  // Consultas paralelas: reseñas, comercios relacionados y validación de hub de ciudad
+  // Consultas paralelas: reseñas y validación de hub de ciudad (sin listar competidores en la Mini-Web)
   const categoryFilter = business.category || 'oficios';
   const cityFilter = business.city || null;
 
-  const [reviewsRes, relatedRes, cityCountRes] = await Promise.all([
+  const [reviewsRes, cityCountRes] = await Promise.all([
     supabase
       .from('reviews')
       .select('*')
       .eq('business_id', business.id)
       .order('created_at', { ascending: false }),
-    supabase
-      .from('businesses')
-      .select('id, name, category, niche, city, cityName, zone, image, plan, isVerified, expires_at')
-      .eq('category', categoryFilter)
-      .neq('id', business.id)
-      .limit(16),
     cityFilter
       ? supabase
           .from('businesses')
@@ -178,16 +180,6 @@ export default async function MiniWebPage({ params, searchParams }) {
           ).toFixed(1)
         )
       : 0;
-
-  // Priorizar comercios del mismo rubro + misma ciudad, luego mismo rubro
-  const relatedCandidates = sortBusinessesRecommended(processActiveBusinesses(relatedRes.data || []));
-  const sameCityRelated = cityFilter
-    ? relatedCandidates.filter((b) => b.city === cityFilter)
-    : [];
-  const otherCityRelated = cityFilter
-    ? relatedCandidates.filter((b) => b.city !== cityFilter)
-    : relatedCandidates;
-  const relatedBusinesses = [...sameCityRelated, ...otherCityRelated].slice(0, 4);
 
   const hasCityHub = Boolean(cityFilter && (cityCountRes?.count || 0) >= MIN_BUSINESSES_FOR_HUB_INDEX);
   const categoryObj = CATEGORIES.find((c) => c.id === categoryFilter);
@@ -222,11 +214,11 @@ export default async function MiniWebPage({ params, searchParams }) {
       <MiniWebClient
         business={business}
         reviews={localReviews}
-        relatedBusinesses={relatedBusinesses}
         categoryLabel={categoryLabel}
         categoryHref={categoryHref}
         cityHref={cityHref}
         isSample={isSample}
+        isCatalogDemo={isCatalogDemo}
       />
     </>
   );

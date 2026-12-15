@@ -26,26 +26,32 @@ import {
   getRepresentativeImage,
   formatLocalReviewsRating,
   getTrustStatus,
+  getDistinctZone,
+  formatWorkingHoursSchedule,
 } from '../utils/businessUtils';
 import { trackWhatsAppClick, trackProfileView } from '../utils/analyticsUtils';
-import { getHumanBusinessName, getMiniWebPath, getMiniWebUrl } from '../utils/slugUtils';
+import { getHumanBusinessName, getMiniWebUrl } from '../utils/slugUtils';
 import { getCleanBusinessDescription, isOptimizableImageUrl } from '../utils/seoData';
+import { sanitizeCatalogItems } from '../utils/catalogUtils';
+import CatalogOrderSection from './CatalogOrderSection';
+import QrPosterModal from './QrPosterModal';
 
 const SUPPORT_WHATSAPP = '595984043197';
 
 export default function MiniWebClient({
   business,
   reviews = [],
-  relatedBusinesses = [],
   categoryLabel = 'Comercios',
   categoryHref = '/',
   cityHref = null,
   isSample = false,
+  isCatalogDemo = false,
 }) {
   const defaultPhoto = getRepresentativeImage(business);
   const [activeImage, setActiveImage] = useState(defaultPhoto);
   const [copiedLink, setCopiedLink] = useState(false);
   const [savedContact, setSavedContact] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
   const [showReviewsForm, setShowReviewsForm] = useState(false);
   const [reviewName, setReviewName] = useState('');
   const [reviewComment, setReviewComment] = useState('');
@@ -80,6 +86,9 @@ export default function MiniWebClient({
   const trust = getTrustStatus(business);
   const ratingInfo = formatLocalReviewsRating(localReviews);
   const { isOpen, label: openStatusLabel } = isOpenNow(business.workingHours);
+  const distinctZone = getDistinctZone(business);
+  const formattedHours = formatWorkingHoursSchedule(business.workingHours);
+  const hasRealCatalog = sanitizeCatalogItems(business.catalog).length > 0;
 
   const isPremium = trust.type === 'destacado';
   const isVerified = trust.type === 'verificado' || isPremium;
@@ -148,7 +157,7 @@ export default function MiniWebClient({
   };
 
   const handleActivateOwnerPlan = () => {
-    const msg = `Hola DirectorioPY! Vi la muestra de la Mini-Web de "${displayName}" (${cleanMiniWebUrl}) y quiero activarla completa con nuestro logo, fotos y link para Instagram/WhatsApp.`;
+    const msg = `Hola DirectorioPY! Vi la muestra de la Mini-Web de "${displayName}" (${cleanMiniWebUrl}) y quiero activarla completa con nuestro logo, catálogo de pedidos a WhatsApp y fotos.`;
     window.open(
       `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(msg)}`,
       '_blank',
@@ -337,7 +346,7 @@ export default function MiniWebClient({
                 ) : (
                   <span className="font-semibold">{business.cityName || 'Paraguay'}</span>
                 )}
-                {business.zone && <span className="text-slate-400">• {business.zone}</span>}
+                {distinctZone && <span className="text-slate-400">• {distinctZone}</span>}
               </span>
 
               {ratingInfo.hasReviews && (
@@ -365,58 +374,89 @@ export default function MiniWebClient({
               </a>
             )}
 
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-4 gap-2">
               <a
                 href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors"
+                className="flex flex-col items-center justify-center gap-1.5 py-3 px-1.5 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors"
               >
                 <MapPinIcon className="w-5 h-5 text-amber-400" />
-                <span className="text-[11px] font-bold">Cómo llegar</span>
+                <span className="text-[10px] sm:text-[11px] font-bold">Mapa</span>
               </a>
 
               {business.phone || waNumber ? (
                 <a
                   href={`tel:${business.phone || `+${waNumber}`}`}
-                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors"
+                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-1.5 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors"
                 >
                   <PhoneIcon className="w-5 h-5 text-blue-400" />
-                  <span className="text-[11px] font-bold">Llamar</span>
+                  <span className="text-[10px] sm:text-[11px] font-bold">Llamar</span>
                 </a>
               ) : (
                 <button
                   onClick={handleShare}
-                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors cursor-pointer"
+                  className="flex flex-col items-center justify-center gap-1.5 py-3 px-1.5 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors cursor-pointer"
                 >
                   <ShareIcon className="w-5 h-5 text-blue-400" />
-                  <span className="text-[11px] font-bold">Compartir</span>
+                  <span className="text-[10px] sm:text-[11px] font-bold">Compartir</span>
                 </button>
               )}
 
               <button
                 onClick={handleSaveContact}
-                className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors cursor-pointer"
+                className="flex flex-col items-center justify-center gap-1.5 py-3 px-1.5 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors cursor-pointer"
               >
                 {savedContact ? (
                   <>
                     <CheckIcon className="w-5 h-5 text-emerald-400" />
-                    <span className="text-[11px] font-bold text-emerald-300">¡Guardado!</span>
+                    <span className="text-[10px] sm:text-[11px] font-bold text-emerald-300">Guardado</span>
                   </>
                 ) : (
                   <>
                     <SparklesIcon className="w-5 h-5 text-emerald-400" />
-                    <span className="text-[11px] font-bold">Agendar</span>
+                    <span className="text-[10px] sm:text-[11px] font-bold">Agendar</span>
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowQrModal(true)}
+                className="flex flex-col items-center justify-center gap-1.5 py-3 px-1.5 rounded-2xl bg-[#151F32] hover:bg-[#1C2942] border border-[#27354D] text-slate-200 transition-colors cursor-pointer"
+              >
+                <svg
+                  className="w-5 h-5 text-purple-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h1M20 14h1" />
+                </svg>
+                <span className="text-[10px] sm:text-[11px] font-bold">Código QR</span>
               </button>
             </div>
           </div>
 
           {/* 3. BLOQUES DE INFORMACIÓN */}
           <div className="px-5 py-6 space-y-4">
+            {/* Catálogo / Menú Digital con carrito directo a WhatsApp */}
+            <CatalogOrderSection
+              business={business}
+              displayName={displayName}
+              waNumber={waNumber}
+              isCatalogDemo={isCatalogDemo || isSample}
+              onRequestActivateCatalog={handleActivateOwnerPlan}
+            />
             {/* Horarios */}
-            <div className="p-4 rounded-2xl bg-[#151F32] border border-[#27354D] space-y-1.5">
+            <div className="p-4 rounded-2xl bg-[#151F32] border border-[#27354D] space-y-2.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-[11px] font-bold uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
                   <ClockIcon className="w-4 h-4" />
@@ -426,9 +466,36 @@ export default function MiniWebClient({
                   {openStatusLabel}
                 </span>
               </div>
-              <p className="text-sm font-semibold text-white leading-snug">
-                {business.workingHours || 'Consultar horarios directamente por WhatsApp'}
-              </p>
+              {formattedHours ? (
+                <ul className="space-y-1.5 text-xs sm:text-sm">
+                  {formattedHours.map((row, idx) => (
+                    <li
+                      key={idx}
+                      className={`flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-xl ${
+                        row.isToday
+                          ? 'bg-blue-500/10 border border-blue-500/30 text-white font-bold'
+                          : 'bg-[#0B1120]/60 text-slate-300'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <span>{row.dayLabel}</span>
+                        {row.isToday && (
+                          <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300">
+                            Hoy
+                          </span>
+                        )}
+                      </span>
+                      <span className={row.isClosed ? 'text-slate-500 font-medium' : 'text-slate-100 font-semibold'}>
+                        {row.hoursLabel}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm font-semibold text-white leading-snug">
+                  {business.workingHours || 'Consultar horarios directamente por WhatsApp'}
+                </p>
+              )}
             </div>
 
             {/* Sobre el comercio & Servicios */}
@@ -582,16 +649,20 @@ export default function MiniWebClient({
 
             {/* Opiniones */}
             <div className="p-4 rounded-2xl bg-[#151F32] border border-[#27354D] space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[11px] font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
                   <StarIcon className="w-4 h-4 text-amber-400" />
-                  <span>Opiniones ({localReviews.length})</span>
+                  <span>
+                    {localReviews.length > 0
+                      ? `Recomendaciones (${localReviews.length})`
+                      : `¿Ya fuiste cliente de ${displayName}?`}
+                  </span>
                 </h2>
                 <button
                   onClick={() => setShowReviewsForm((prev) => !prev)}
-                  className="text-xs font-bold text-blue-400 hover:text-blue-300 cursor-pointer"
+                  className="text-xs font-bold text-blue-400 hover:text-blue-300 cursor-pointer shrink-0"
                 >
-                  {showReviewsForm ? 'Cerrar' : '+ Dejar opinión'}
+                  {showReviewsForm ? 'Cerrar' : '+ Recomendar'}
                 </button>
               </div>
 
@@ -655,7 +726,7 @@ export default function MiniWebClient({
                 </div>
               )}
 
-              {localReviews.length > 0 ? (
+              {localReviews.length > 0 && (
                 <div className="space-y-2">
                   {localReviews.slice(0, 5).map((r) => (
                     <div
@@ -673,47 +744,8 @@ export default function MiniWebClient({
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="text-xs text-slate-400 text-center py-2">
-                  Todavía no hay opiniones. ¡Sé el primero en recomendar este comercio!
-                </p>
               )}
             </div>
-
-            {/* Comercios relacionados (Enlazado interno horizontal) */}
-            {Array.isArray(relatedBusinesses) && relatedBusinesses.length > 0 && (
-              <section className="p-4 rounded-2xl bg-[#151F32] border border-[#27354D] space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
-                    Más en {categoryLabel}
-                  </h2>
-                  <Link
-                    href={categoryHref}
-                    className="text-[11px] font-semibold text-amber-400 hover:underline"
-                  >
-                    Ver todos →
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {relatedBusinesses.map((rel) => {
-                    const relName = getHumanBusinessName(rel.name);
-                    return (
-                      <Link
-                        key={rel.id}
-                        href={getMiniWebPath(rel)}
-                        className="p-3 rounded-xl bg-[#0B1120] hover:bg-[#121C32] border border-[#27354D] hover:border-blue-500/50 transition-colors block space-y-1"
-                      >
-                        <div className="text-xs font-bold text-white line-clamp-1">{relName}</div>
-                        <div className="text-[11px] text-slate-400 truncate">
-                          📍 {rel.cityName || 'Paraguay'}
-                          {rel.zone ? ` • ${rel.zone}` : ''}
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
 
             {/* Reclamar ficha o reportar error (portado de la vista clásica) */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1 text-[11px] text-slate-400">
@@ -827,6 +859,16 @@ export default function MiniWebClient({
           </a>
         </div>
       )}
+      {/* Modal de Afiche QR Imprimible */}
+      <QrPosterModal
+        isOpen={showQrModal}
+        onClose={() => setShowQrModal(false)}
+        displayName={displayName}
+        cityName={business.cityName || 'Paraguay'}
+        niche={business.niche || categoryLabel}
+        url={cleanMiniWebUrl}
+        hasCatalog={hasRealCatalog}
+      />
     </div>
   );
 }

@@ -12,8 +12,16 @@ import {
   GlobeIcon,
   CopyIcon,
 } from './Icons';
-import { formatWhatsAppNumber } from '../utils/phoneUtils';
+import {
+  formatWhatsAppNumber,
+  isParaguayMobileWhatsApp,
+  isLikelyChainOrLargeEntity,
+} from '../utils/phoneUtils';
+import { getRepresentativeImage } from '../utils/businessUtils';
 import { getHumanBusinessName, getMiniWebPath, getMiniWebUrl } from '../utils/slugUtils';
+import { sanitizeCatalogItems } from '../utils/catalogUtils';
+import AdminCatalogModal from './AdminCatalogModal';
+import QrPosterModal from './QrPosterModal';
 import { supabase } from '../config/supabase';
 
 const LOCAL_CRM_KEY = 'dpy_crm_local_fallback_v1';
@@ -61,39 +69,42 @@ const CRM_STATUSES = [
 
 const CRM_STATUS_MAP = Object.fromEntries(CRM_STATUSES.map((s) => [s.id, s]));
 
-const DEFAULT_MESSAGE = `Buen día equipo de {nombre_corto}! Les armé gratis su propia mini-web para poner en su Instagram y compartir por WhatsApp (con horarios, mapa y botón directo a este WhatsApp):
-{link_miniweb}
+const DEFAULT_MESSAGE = `Buen día! ¿Hablo con el dueño o encargado de {nombre_corto}? Soy Alan de DirectorioPY.
 
-Si les gusta, me avisan y la dejamos lista con su logo y fotos.`;
+Vi su perfil en Google Maps en {ciudad} y les armé gratis una Mini-Web móvil para compartir por Instagram y WhatsApp (con sus horarios, mapa GPS y botón directo a este número).
+
+¿Me dan permiso para pasarles el enlace así la ven sin compromiso?`;
 
 const TEMPLATES = [
   {
-    id: 'miniweb_muestra',
-    title: '🚀 1. Primer Contacto (Link Mini-Web limpio)',
+    id: 'paso1_permiso',
+    title: '🚀 1. Paso 1: Permiso SIN LINK (Anti-Spam)',
     text: DEFAULT_MESSAGE,
   },
   {
-    id: 'explicacion_clara',
-    title: '💡 2. Explicación Clara (Si preguntan qué es)',
-    text: `¡Hola! Con gusto te explico: DirectorioPY es una guía online de comercios y servicios de Paraguay donde la gente busca por rubro y ciudad para escribir directo por WhatsApp, sin intermediarios ni comisiones.
-
-Ya les armamos gratis esta ficha para {nombre_corto}:
+    id: 'paso2_entrega',
+    title: '🎁 2. Paso 2: Enviar Mini-Web (Si dijo "Sí")',
+    text: `¡Genial, gracias! Acá tienen la Mini-Web de {nombre_corto} ya funcionando:
 {link_miniweb}
 
-La ficha básica es gratis (Gs. 0). Si después quieren sumar logo, galería de fotos, redes y aparecer destacados en {ciudad}, el Plan Pro arranca en Gs. 67.000/mes (o Gs. 160.000 por 3 meses). ¿Dejamos publicada la ficha gratuita o actualizamos algún dato?`,
+Es 100% gratis para probarla. Si les gusta, me pasan su logo o 2 fotos reales y su Instagram por acá, y la dejamos lista hoy mismo para poner en su bio y compartir por WhatsApp.`,
+  },
+  {
+    id: 'fundadores_gratis',
+    title: '🏆 3. Oferta Fundadores (3 Meses Pro Gratis)',
+    text: `¡Buenísimo que les gustó! Estamos armando los primeros 10 casos reales en {ciudad} y les puedo activar el Plan Pro (con su logo real, galería de fotos, redes e insignia verificada) 100% GRATIS por 3 meses, sin compromiso.
+
+Solo les pediría probar el link en su Instagram/WhatsApp y contarme qué función extra les serviría más. ¿Me pasan su logo y su @ de Instagram por acá?`,
   },
   {
     id: 'seguimiento_3d',
-    title: '🔁 3. Seguimiento Suave (+3 días)',
-    text: `Hola equipo de {nombre_corto}! ¿Pudieron ver la Mini-Web de su comercio que les pasé días atrás?
-{link_miniweb}
-
-Si quieren corregir horarios, dirección o sumar su logo me avisan por acá sin compromiso.`,
+    title: '🔁 4. Seguimiento Suave (+3 días)',
+    text: `Hola equipo de {nombre_corto}! Te escribo cortito por el mensaje anterior sobre la Mini-Web gratuita que les armé para {ciudad}. Si no les sirve ahora no hay problema, decime nomás y no te vuelvo a molestar. ¡Saludos!`,
   },
   {
     id: 'cierre_sipap',
-    title: '⭐ 4. Cierre + Datos SIPAP',
-    text: `¡Genial! Para dejar la Mini-Web de {nombre_corto} completa con su logo real, galería de fotos, redes sociales, insignia verificada y destacada en {ciudad}:
+    title: '⭐ 5. Cierre Plan Pro / VIP + SIPAP',
+    text: `¡Genial! Para dejar la Mini-Web de {nombre_corto} completa con su logo real, catálogo con pedidos a WhatsApp, código QR imprimible, galería de fotos, redes sociales e insignia verificada en {ciudad}:
 • Plan Pro Mensual: Gs. 67.000 / mes
 • Plan Pro Trimestral (más elegido): Gs. 160.000 por 3 meses
 • Plan VIP Anual: Gs. 560.000 / año
@@ -101,11 +112,22 @@ Si quieren corregir horarios, dirección o sumar su logo me avisan por acá sin 
 Transferencia SIPAP — Banco Atlas · Alias: 4318506. Me pasás el comprobante por acá y lo activamos hoy mismo.`,
   },
   {
-    id: 'metricas',
-    title: '📊 5. Reporte de Visitas y Clics',
-    text: `Hola equipo de {nombre_corto}! Su página en {ciudad} registró {visitas} visitas y {clics} clics al botón de WhatsApp ({link_miniweb}). ¿Quieren que actualicemos fotos, horarios o redes para aprovechar mejor ese tráfico?`,
+    id: 'catalogo_qr_gastro',
+    title: '🍔 6. Paso 1: Menú/Catálogo + QR (0% comisión)',
+    text: `Buen día! ¿Hablo con el dueño o encargado de {nombre_corto}? Soy Alan de DirectorioPY.
+
+Vi su local en {ciudad} y les preparé gratis una muestra de Menú/Catálogo digital con carrito directo a este WhatsApp (sin pagar comisiones de apps de delivery) + afiche QR imprimible para el local.
+
+¿Te puedo pasar el enlace y el QR de prueba para que lo veas sin compromiso?`,
   },
 ];
+
+function isQualifiedPymeLead(b) {
+  return (
+    isParaguayMobileWhatsApp(b?.whatsappNumber || b?.phone) &&
+    !isLikelyChainOrLargeEntity(b)
+  );
+}
 
 function isPaidPlan(plan) {
   return plan === 'pro' || plan === 'pro_trimestral' || plan === 'premium';
@@ -189,6 +211,7 @@ export default function AdminDashboard() {
   const [selectedCity, setSelectedCity] = useState('todas');
   const [selectedPlan, setSelectedPlan] = useState('all'); // 'all' | 'free' | 'premium'
   const [selectedCrmStatus, setSelectedCrmStatus] = useState('todos'); // 'todos' | 'seguimiento_hoy' | crm_status
+  const [selectedLeadQuality, setSelectedLeadQuality] = useState('todos'); // 'todos' | 'aptos_sin_web' | 'aptos' | 'movil' | 'descartables'
   const [dailyBatchOnly, setDailyBatchOnly] = useState(false);
 
   // Message & Customization
@@ -202,7 +225,10 @@ export default function AdminDashboard() {
   const [openNotesId, setOpenNotesId] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [openPlanMenuId, setOpenPlanMenuId] = useState(null);
+  const [catalogModalBusiness, setCatalogModalBusiness] = useState(null);
+  const [qrModalBusiness, setQrModalBusiness] = useState(null);
   const [needsMigration, setNeedsMigration] = useState(false);
+  const [needsCatalogMigration, setNeedsCatalogMigration] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   const showToast = (msg) => {
@@ -306,19 +332,39 @@ export default function AdminDashboard() {
           prev.map((item) => (item.id === business.id ? { ...item, ...json.business } : item))
         );
         if (successLabel) showToast(successLabel);
+        return true;
+      } else if (json?.needsCatalogMigration) {
+        setNeedsCatalogMigration(true);
+        writeLocalCrmEntry(business.id, optimisticPatch);
+        showToast('Ejecutá supabase_migration_catalog.sql en Supabase para guardar catálogos en la nube');
+        return false;
       } else if (json?.needsMigration) {
         setNeedsMigration(true);
         writeLocalCrmEntry(business.id, optimisticPatch);
         if (successLabel) showToast(`${successLabel} (guardado local hasta ejecutar SQL)`);
+        return false;
       } else {
         writeLocalCrmEntry(business.id, optimisticPatch);
         showToast(json?.error || 'Guardado en modo local');
+        return false;
       }
     } catch {
       writeLocalCrmEntry(business.id, optimisticPatch);
       showToast('Sin conexión al servidor — guardado local temporal');
+      return false;
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const handleSaveCatalog = async (business, catalogItems) => {
+    const ok = await updateBusinessCrm(
+      business,
+      { catalog: catalogItems },
+      `Catálogo guardado (${catalogItems.length} ítems) en ${getHumanBusinessName(business.name)}`
+    );
+    if (ok) {
+      setCatalogModalBusiness(null);
     }
   };
 
@@ -405,6 +451,9 @@ export default function AdminDashboard() {
     let contactedToday = 0;
     let activeReplies = 0;
     let followUpsDue = 0;
+    let qualifiedNoWeb = 0;
+    let qualifiedTotal = 0;
+    let invalidOrChain = 0;
 
     for (const b of businesses) {
       if (isPaidPlan(b.plan)) paid++;
@@ -415,18 +464,53 @@ export default function AdminDashboard() {
       if (st === 'respondio' || st === 'interesado') activeReplies++;
       if (isSameLocalDay(b.last_contacted_at)) contactedToday++;
       if (isFollowUpDue(b)) followUpsDue++;
+
+      if (isQualifiedPymeLead(b)) {
+        qualifiedTotal++;
+        if (!b.website) qualifiedNoWeb++;
+      } else {
+        invalidOrChain++;
+      }
     }
 
-    return { free, paid, sinContactar, contactedToday, activeReplies, followUpsDue };
+    return {
+      free,
+      paid,
+      sinContactar,
+      contactedToday,
+      activeReplies,
+      followUpsDue,
+      qualifiedNoWeb,
+      qualifiedTotal,
+      invalidOrChain,
+    };
   }, [businesses]);
 
   // Filtered list
   const filteredBusinesses = useMemo(() => {
     const base = businesses.filter((b) => {
-      // Modo Tanda Diaria Segura
+      const hasValidMobile = isParaguayMobileWhatsApp(b.whatsappNumber || b.phone);
+      const isChain = isLikelyChainOrLargeEntity(b);
+      const isQualified = hasValidMobile && !isChain;
+
+      // Modo Tanda Diaria Segura: solo PyMEs sin contactar, con celular móvil real y sin cadenas grandes
       if (dailyBatchOnly) {
         if (getEffectiveCrmStatus(b) !== 'sin_contactar') return false;
-        if (!formatWhatsAppNumber(b.whatsappNumber || b.phone)) return false;
+        if (!isQualified) return false;
+      }
+
+      // Calidad de lead
+      if (selectedLeadQuality === 'aptos_sin_web' && (!isQualified || Boolean(b.website))) {
+        return false;
+      }
+      if (selectedLeadQuality === 'aptos' && !isQualified) {
+        return false;
+      }
+      if (selectedLeadQuality === 'movil' && !hasValidMobile) {
+        return false;
+      }
+      if (selectedLeadQuality === 'descartables' && isQualified) {
+        return false;
       }
 
       // Plan filter
@@ -474,10 +558,17 @@ export default function AdminDashboard() {
       return true;
     });
 
-    return dailyBatchOnly ? base.slice(0, DAILY_BATCH_SIZE) : base;
+    if (dailyBatchOnly) {
+      // Priorizar PyMEs sin sitio web propio al inicio de la tanda diaria
+      const prioritized = [...base].sort((a, b) => Number(Boolean(a.website)) - Number(Boolean(b.website)));
+      return prioritized.slice(0, DAILY_BATCH_SIZE);
+    }
+
+    return base;
   }, [
     businesses,
     dailyBatchOnly,
+    selectedLeadQuality,
     selectedPlan,
     selectedCrmStatus,
     selectedNiche,
@@ -498,6 +589,7 @@ export default function AdminDashboard() {
     msg = msg.replaceAll('{visitas}', String(b?.profile_views || 0));
     msg = msg.replaceAll('{clics}', String(b?.whatsapp_clicks || 0));
     msg = msg.replaceAll('{link_miniweb}', miniWebUrl);
+    msg = msg.replaceAll('{link_catalogo_demo}', `${miniWebUrl}?catalogo=demo`);
     msg = msg.replaceAll('{link_muestra}', sampleUrl);
     return msg;
   };
@@ -513,6 +605,7 @@ export default function AdminDashboard() {
 
   const handleCopyAllPhones = () => {
     const phones = filteredBusinesses
+      .filter((b) => isParaguayMobileWhatsApp(b.whatsappNumber || b.phone))
       .map((b) => formatWhatsAppNumber(b.whatsappNumber || b.phone))
       .filter(Boolean)
       .join('\n');
@@ -522,7 +615,7 @@ export default function AdminDashboard() {
       setCopiedAll(true);
       setTimeout(() => setCopiedAll(false), 2500);
     } else {
-      alert('No hay números disponibles en la lista filtrada.');
+      alert('No hay celulares móviles válidos para WhatsApp en la lista filtrada.');
     }
   };
 
@@ -590,9 +683,9 @@ export default function AdminDashboard() {
                 ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-lg shadow-emerald-500/20'
                 : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/40'
             }`}
-            title="Muestra los próximos 20 comercios sin contactar con WhatsApp válido"
+            title="Muestra los próximos 20 comercios PyME sin contactar, con celular móvil real y sin cadenas grandes (priorizando los que no tienen web)"
           >
-            <span>🚀 {dailyBatchOnly ? 'Viendo Tanda Segura (20)' : 'Tanda de Hoy (20 sin contactar)'}</span>
+            <span>🚀 {dailyBatchOnly ? 'Viendo Tanda Segura (20 aptos)' : 'Tanda de Hoy (20 PyMEs aptas)'}</span>
           </button>
 
           <button
@@ -630,6 +723,21 @@ export default function AdminDashboard() {
               <code className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">supabase_migration_crm.sql</code> en el SQL Editor de Supabase y recargá la página.
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Aviso si falta correr supabase_migration_catalog.sql */}
+      {needsCatalogMigration && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs sm:text-sm">
+          <p className="font-bold text-amber-300">
+            ⚠️ Falta ejecutar la migración SQL de Catálogo en Supabase
+          </p>
+          <p className="text-amber-100/80 mt-0.5">
+            Para guardar menús y catálogos reales en la base de datos, ejecutá{' '}
+            <code className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">supabase_migration_catalog.sql</code>{' '}
+            en el SQL Editor de Supabase y recargá la página. Mientras tanto podés seguir usando los links de vista previa{' '}
+            <code className="px-1.5 py-0.5 rounded bg-black/40 text-amber-300">?catalogo=demo</code>.
+          </p>
         </div>
       )}
 
@@ -732,8 +840,9 @@ export default function AdminDashboard() {
           <p className="italic text-slate-300 whitespace-pre-line">&ldquo;{customMessage}&rdquo;</p>
           <p className="text-[11px] text-slate-500 mt-2">
             Variables: <code className="text-amber-400">{'{nombre_corto}'}</code>,{' '}
-            <code className="text-amber-400">{'{link_muestra}'}</code>,{' '}
             <code className="text-amber-400">{'{link_miniweb}'}</code>,{' '}
+            <code className="text-amber-400">{'{link_catalogo_demo}'}</code>,{' '}
+            <code className="text-amber-400">{'{link_muestra}'}</code>,{' '}
             <code className="text-amber-400">{'{ciudad}'}</code>,{' '}
             <code className="text-amber-400">{'{rubro}'}</code>,{' '}
             <code className="text-amber-400">{'{visitas}'}</code> y{' '}
@@ -795,6 +904,7 @@ export default function AdminDashboard() {
             selectedCity !== 'todas' ||
             selectedPlan !== 'all' ||
             selectedCrmStatus !== 'todos' ||
+            selectedLeadQuality !== 'todos' ||
             dailyBatchOnly ||
             searchQuery) && (
             <button
@@ -804,6 +914,7 @@ export default function AdminDashboard() {
                 setSelectedCity('todas');
                 setSelectedPlan('all');
                 setSelectedCrmStatus('todos');
+                setSelectedLeadQuality('todos');
                 setDailyBatchOnly(false);
                 setSearchQuery('');
               }}
@@ -814,7 +925,7 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           {/* Search text */}
           <div className="relative">
             <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -879,6 +990,21 @@ export default function AdminDashboard() {
             </select>
           </div>
 
+          {/* Calidad de Lead */}
+          <div>
+            <select
+              value={selectedLeadQuality}
+              onChange={(e) => setSelectedLeadQuality(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0F172A] border border-[#27354D] text-white text-xs sm:text-sm focus:outline-none focus:border-blue-500 cursor-pointer"
+            >
+              <option value="todos">🎯 Calidad: Todos ({businesses.length})</option>
+              <option value="aptos_sin_web">✨ PyMEs sin web + celular ({metrics.qualifiedNoWeb})</option>
+              <option value="aptos">✅ PyMEs con celular ({metrics.qualifiedTotal})</option>
+              <option value="movil">📱 Solo celular móvil</option>
+              <option value="descartables">⚠️ Fijos o Cadenas ({metrics.invalidOrChain})</option>
+            </select>
+          </div>
+
           {/* Plan */}
           <div>
             <select
@@ -905,7 +1031,7 @@ export default function AdminDashboard() {
           </h2>
           {dailyBatchOnly && (
             <span className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
-              Al hacer clic en WhatsApp se marca automáticamente como Contactado y programa seguimiento en 3 días.
+              Filtra automáticamente teléfonos fijos y cadenas grandes, priorizando PyMEs sin sitio web propio.
             </span>
           )}
         </div>
@@ -917,7 +1043,11 @@ export default function AdminDashboard() {
         ) : filteredBusinesses.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredBusinesses.map((b) => {
-              const waNumber = formatWhatsAppNumber(b.whatsappNumber || b.phone);
+              const rawContactPhone = b.whatsappNumber || b.phone;
+              const waNumber = formatWhatsAppNumber(rawContactPhone);
+              const hasValidMobileWa = isParaguayMobileWhatsApp(rawContactPhone);
+              const isChain = isLikelyChainOrLargeEntity(b);
+              const representativeAvatar = getRepresentativeImage(b);
               const message = getMarketingMessage(b);
               const isPaid = isPaidPlan(b.plan);
               const isExpired = Boolean(isPaid && b.expires_at && new Date() > new Date(b.expires_at));
@@ -948,10 +1078,7 @@ export default function AdminDashboard() {
                     {/* Top row: avatar + title + plan */}
                     <div className="flex items-start gap-3">
                       <img
-                        src={
-                          b.image ||
-                          'https://images.unsplash.com/photo-1570042707223-93ef6bf7a303?auto=format&fit=crop&w=800&q=80'
-                        }
+                        src={representativeAvatar}
                         alt={b.name}
                         className="w-12 h-12 rounded-full object-cover border-2 border-[#27354D] shrink-0"
                       />
@@ -982,6 +1109,25 @@ export default function AdminDashboard() {
                               ✅ Verificado{expiresLabel ? ` (${expiresLabel})` : ''}
                             </span>
                           ) : null}
+                          {!hasValidMobileWa && (
+                            <span className="text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded font-bold">
+                              ⚠️ Tel. fijo / no WA
+                            </span>
+                          )}
+                          {isChain && (
+                            <span className="text-[10px] bg-zinc-700/80 text-zinc-200 border border-zinc-600 px-2 py-0.5 rounded font-semibold">
+                              🏢 Cadena / Grande
+                            </span>
+                          )}
+                          {b.website ? (
+                            <span className="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded font-medium">
+                              🌐 Ya tiene web
+                            </span>
+                          ) : (
+                            <span className="text-[10px] bg-emerald-950/80 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded font-semibold">
+                              ✨ Sin web
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1184,6 +1330,25 @@ export default function AdminDashboard() {
                       </button>
                       <button
                         type="button"
+                        onClick={() => setCatalogModalBusiness(b)}
+                        className="py-1.5 px-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <span>
+                          🛒 Catálogo
+                          {sanitizeCatalogItems(b.catalog).length > 0
+                            ? ` (${sanitizeCatalogItems(b.catalog).length})`
+                            : ''}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQrModalBusiness(b)}
+                        className="py-1.5 px-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/35 text-purple-200 font-bold text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <span>📱 Afiche QR</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => {
                           if (openNotesId === b.id) {
                             setOpenNotesId(null);
@@ -1205,7 +1370,7 @@ export default function AdminDashboard() {
                       </button>
                     </div>
 
-                    {waNumber ? (
+                    {hasValidMobileWa && waNumber ? (
                       <a
                         href={`https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`}
                         target="_blank"
@@ -1216,9 +1381,18 @@ export default function AdminDashboard() {
                         <WhatsAppIcon className="w-4 h-4" />
                         <span>Contactar por WhatsApp</span>
                       </a>
+                    ) : rawContactPhone ? (
+                      <a
+                        href={`tel:${rawContactPhone}`}
+                        className="w-full py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-rose-500/30 text-rose-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                        title="Número fijo o no válido para WhatsApp — conviene llamar o buscar su Instagram"
+                      >
+                        <PhoneIcon className="w-4 h-4 text-rose-400" />
+                        <span>Línea fija (llamar / buscar IG)</span>
+                      </a>
                     ) : (
                       <div className="w-full py-2.5 rounded-xl bg-slate-800 text-slate-500 font-bold text-xs text-center">
-                        Sin número de WhatsApp
+                        Sin número de contacto
                       </div>
                     )}
                   </div>
@@ -1267,7 +1441,7 @@ export default function AdminDashboard() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <img
-                            src={b.image}
+                            src={getRepresentativeImage(b)}
                             alt={b.name}
                             className="w-9 h-9 rounded-full object-cover border border-[#27354D]"
                           />
@@ -1332,6 +1506,25 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
+      )}
+      {/* Modales de Editor de Catálogo y Afiche QR */}
+      <AdminCatalogModal
+        business={catalogModalBusiness}
+        onClose={() => setCatalogModalBusiness(null)}
+        onSaveCatalog={handleSaveCatalog}
+        saving={Boolean(catalogModalBusiness && savingId === catalogModalBusiness.id)}
+      />
+
+      {qrModalBusiness && (
+        <QrPosterModal
+          isOpen={Boolean(qrModalBusiness)}
+          onClose={() => setQrModalBusiness(null)}
+          displayName={getHumanBusinessName(qrModalBusiness.name)}
+          cityName={qrModalBusiness.cityName || qrModalBusiness.city || 'Paraguay'}
+          niche={qrModalBusiness.niche || qrModalBusiness.category}
+          url={getMiniWebUrl(qrModalBusiness)}
+          hasCatalog={sanitizeCatalogItems(qrModalBusiness.catalog).length > 0}
+        />
       )}
     </div>
   );

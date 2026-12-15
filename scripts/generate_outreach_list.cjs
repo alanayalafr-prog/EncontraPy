@@ -36,11 +36,30 @@ function parseArgs(argv) {
   return args;
 }
 
+const PLACEHOLDER_PHONES = new Set([
+  '595981123456',
+  '595981100200',
+  '595981000000',
+  '595981111111',
+  '595981222333',
+  '595971223344',
+]);
+
+const CHAIN_OR_INSTITUTION_RE =
+  /\b(s\.?\s*a\.?|s\.?\s*a\.?\s*e\.?\s*c\.?\s*a\.?|sucursal|suc\.|shopping|sanatorio|hospital|bautista|punto\s*farma|farmacenter|catedral|lincoln|ferrex|caf[eé]\s*martinez|el\s*bolsi|lido\s*bar|odontos|laboratorio\s+(d[ií]az|meyer)|todo\s*hogar|agroshopping|agrofield|agrof[eé]rtil|ace|provindus|ferremas)\b/i;
+
 function normalizeWhatsApp(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
   if (!digits) return '';
   if (digits.startsWith('595')) return digits;
   return `595${digits.replace(/^0+/, '')}`;
+}
+
+function isParaguayMobileWhatsApp(phone) {
+  const wa = normalizeWhatsApp(phone);
+  if (!/^5959[6-9]\d{7}$/.test(wa)) return false;
+  if (PLACEHOLDER_PHONES.has(wa)) return false;
+  return !/^(\d)\1{6}$/.test(wa.slice(5));
 }
 
 function getHumanBusinessName(rawName) {
@@ -77,13 +96,13 @@ function getBusinessSlug(business) {
 
 function getOutreachMessage(business) {
   const shortName = getHumanBusinessName(business.name);
-  const slug = getBusinessSlug(business);
-  const sampleUrl = `https://www.directoriopy.com/c/${slug}?muestra=1`;
+  const city = business.cityName || business.city || 'Paraguay';
 
-  return `Buen día equipo de ${shortName}! Les armé gratis una muestra de cómo quedaría su propia mini-web para poner en su Instagram y compartir por WhatsApp (con horarios, mapa y botón directo a este WhatsApp):
-${sampleUrl}
+  return `Buen día! ¿Hablo con el dueño o encargado de ${shortName}? Soy Alan de DirectorioPY.
 
-Si les gusta, me avisan y la dejamos lista con su logo y fotos.`;
+Vi su perfil en Google Maps en ${city} y les armé gratis una Mini-Web móvil para compartir por Instagram y WhatsApp (con sus horarios, mapa GPS y botón directo a este número).
+
+¿Me dan permiso para pasarles el enlace así la ven sin compromiso?`;
 }
 
 async function main() {
@@ -97,7 +116,7 @@ async function main() {
 
   let query = supabase
     .from('businesses')
-    .select('id, name, city, cityName, category, niche, phone, whatsappNumber, isVerified, plan')
+    .select('id, name, city, cityName, category, niche, phone, whatsappNumber, website, isVerified, plan')
     .order('id', { ascending: false });
 
   if (args.city) query = query.eq('city', args.city);
@@ -106,10 +125,13 @@ async function main() {
   const { data: businesses, error } = await query;
   if (error) throw new Error(`Error leyendo Supabase: ${error.message}`);
 
-  const targets = (businesses || []).filter((b) => {
-    const wa = normalizeWhatsApp(b.whatsappNumber || b.phone);
-    return wa && wa.length >= 8;
-  });
+  const targets = (businesses || [])
+    .filter((b) => {
+      if (!isParaguayMobileWhatsApp(b.whatsappNumber || b.phone)) return false;
+      if (!args['include-chains'] && CHAIN_OR_INSTITUTION_RE.test(b.name || '')) return false;
+      return true;
+    })
+    .sort((a, b) => Number(Boolean(a.website)) - Number(Boolean(b.website)));
 
   const outputDir = path.resolve(process.cwd(), 'scratch');
   fs.mkdirSync(outputDir, { recursive: true });

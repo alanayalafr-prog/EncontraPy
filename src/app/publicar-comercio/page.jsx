@@ -23,6 +23,7 @@ import {
   sortBusinessesRecommended,
 } from '@/utils/seoData';
 import { getHumanBusinessName, getMiniWebPath } from '@/utils/slugUtils';
+import { getDistinctZone } from '@/utils/businessUtils';
 
 export const revalidate = 600;
 
@@ -132,7 +133,7 @@ export default async function PublicarComercioPage() {
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              Un solo enlace limpio y rápido con tu botón de WhatsApp directo, mapa GPS, horarios en tiempo real y contacto descargable — más presencia orgánica en el buscador local de DirectorioPY, sin comisiones y con pago simple en Guaraníes vía SIPAP.
+              Un solo enlace limpio (sin mostrar competidores) con tu Catálogo o Menú de pedidos directo a WhatsApp, código QR imprimible para tu local, mapa GPS y horarios — con pago simple en Guaraníes vía SIPAP y 0% de comisiones por venta.
             </p>
 
             <PublishHeroButtons />
@@ -156,10 +157,10 @@ export default async function PublicarComercioPage() {
                 <WhatsAppIcon className="w-5 h-5" />
               </div>
               <h3 className="text-base font-bold text-white">
-                Todo lo que tu cliente busca en un solo link
+                Catálogo / Menú con pedidos a WhatsApp + Código QR
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Botón de WhatsApp en 1 toque, ubicación exacta en Google Maps, estado Abierto/Cerrado en hora de Paraguay, galería de fotos, redes sociales y botón &ldquo;Agendar contacto&rdquo; (.vcf).
+                Tus clientes arman su pedido con precios en Guaraníes y te llega listo a WhatsApp sin pagar comisiones de apps de delivery, además de incluir afiche QR descargable para mostrador y mesas, GPS, horarios y botón &ldquo;Agendar contacto&rdquo; (.vcf).
               </p>
             </div>
 
@@ -213,6 +214,7 @@ export default async function PublicarComercioPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {sampleMiniWebs.map((biz) => {
                   const name = getHumanBusinessName(biz.name);
+                  const distinctZone = getDistinctZone(biz);
                   return (
                     <Link
                       key={biz.id}
@@ -230,7 +232,7 @@ export default async function PublicarComercioPage() {
                       <h3 className="text-sm font-bold text-white line-clamp-1">{name}</h3>
                       <p className="text-xs text-slate-400 truncate">
                         📍 {biz.cityName || 'Paraguay'}
-                        {biz.zone ? ` • ${biz.zone}` : ''}
+                        {distinctZone ? ` • ${distinctZone}` : ''}
                       </p>
                       <span className="inline-block text-[11px] font-bold text-amber-400 pt-1">
                         Ver Mini-Web en vivo →

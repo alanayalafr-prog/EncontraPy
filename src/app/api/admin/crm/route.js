@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { isAdminRequestAuthenticated } from '@/utils/adminAuth';
+import { sanitizeCatalogItems } from '@/utils/catalogUtils';
 
 const VALID_CRM_STATUSES = new Set([
   'sin_contactar',
@@ -51,9 +52,13 @@ export async function PATCH(request) {
     const isVerified = typeof body.isVerified === 'boolean' ? body.isVerified : null;
     const expiresAt = typeof body.expires_at === 'string' ? body.expires_at : null;
     const clearExpires = body.expires_at === null;
+    const hasCatalog = Array.isArray(body.catalog);
+    const catalog = hasCatalog ? sanitizeCatalogItems(body.catalog) : null;
+    const instagram = typeof body.instagram === 'string' ? body.instagram.trim().slice(0, 120) : null;
+    const image = typeof body.image === 'string' ? body.image.trim().slice(0, 500000) : null;
 
-    // 1. Intentar primero mediante la RPC SECURITY DEFINER (funciona incluso con RLS estricto)
-    const rpcRes = await supabase.rpc('admin_update_business_crm', {
+    // 1. Intentar primero mediante la RPC SECURITY DEFINER (con soporte opcional de catálogo/perfil)
+    const baseRpcArgs = {
       p_id: Number(id),
       p_crm_status: crmStatus,
       p_crm_notes: crmNotes,
@@ -65,13 +70,31 @@ export async function PATCH(request) {
       p_is_verified: isVerified,
       p_expires_at: expiresAt,
       p_clear_expires: clearExpires,
-    });
+    };
+
+    const wantsExtendedRpc = hasCatalog || instagram !== null || image !== null;
+    let rpcRes = await supabase.rpc(
+      'admin_update_business_crm',
+      wantsExtendedRpc
+        ? {
+            ...baseRpcArgs,
+            p_catalog: catalog,
+            p_instagram: instagram,
+            p_image: image,
+          }
+        : baseRpcArgs
+    );
+
+    // Si la RPC extendida aún no se migró pero no estamos tocando catálogo/perfil, reintentar firma clásica
+    if (rpcRes.error && !wantsExtendedRpc) {
+      rpcRes = await supabase.rpc('admin_update_business_crm', baseRpcArgs);
+    }
 
     if (!rpcRes.error && rpcRes.data) {
       return NextResponse.json({ ok: true, business: rpcRes.data });
     }
 
-    // 2. Fallback: UPDATE directo (por si existen las columnas pero no se creó la RPC, o para plan/isVerified)
+    // 2. Fallback: UPDATE directo (por si existen las columnas pero no se actualizó la RPC)
     const directPayload = {};
     if (crmStatus !== null) directPayload.crm_status = crmStatus;
     if (crmNotes !== null) directPayload.crm_notes = crmNotes;
@@ -82,6 +105,9 @@ export async function PATCH(request) {
     if (isVerified !== null) directPayload.isVerified = isVerified;
     if (clearExpires) directPayload.expires_at = null;
     else if (expiresAt !== null) directPayload.expires_at = expiresAt;
+    if (hasCatalog) directPayload.catalog = catalog;
+    if (instagram !== null) directPayload.instagram = instagram;
+    if (image !== null) directPayload.image = image;
 
     if (Object.keys(directPayload).length > 0) {
       const { data, error } = await supabase
@@ -96,21 +122,29 @@ export async function PATCH(request) {
       }
 
       const msg = (error?.message || rpcRes.error?.message || '').toLowerCase();
+      const needsCatalogMigration =
+        hasCatalog &&
+        (msg.includes('catalog') ||
+          msg.includes('p_catalog') ||
+          msg.includes('does not exist') ||
+          msg.includes('schema cache'));
       const needsMigration =
-        msg.includes('crm_status') ||
-        msg.includes('crm_notes') ||
-        msg.includes('follow_up_at') ||
-        msg.includes('admin_update_business_crm') ||
-        msg.includes('does not exist') ||
-        msg.includes('schema cache');
+        !needsCatalogMigration &&
+        (msg.includes('crm_status') ||
+          msg.includes('crm_notes') ||
+          msg.includes('follow_up_at') ||
+          msg.includes('admin_update_business_crm') ||
+          msg.includes('does not exist') ||
+          msg.includes('schema cache'));
 
       return NextResponse.json(
         {
           ok: false,
           needsMigration,
+          needsCatalogMigration,
           error: error?.message || rpcRes.error?.message || 'No se pudo actualizar en Supabase',
         },
-        { status: needsMigration ? 409 : 500 }
+        { status: needsMigration || needsCatalogMigration ? 409 : 500 }
       );
     }
 

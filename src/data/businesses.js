@@ -1621,12 +1621,12 @@ export const PRICING_PLANS = [
     period: '/ mes',
     description: 'Tu Mini-Web completa para poner en Instagram y WhatsApp con tu marca, fotos y redes.',
     features: [
-      'Mini-Web lista para tu bio de Instagram y WhatsApp',
+      'Mini-Web sin competidores lista para tu Instagram y WhatsApp',
+      'Catálogo / Menú Digital con carrito de pedidos directo a WhatsApp (0% comisión)',
+      'Afiche con Código QR imprimible para mostrador, mesas y volantes',
       'Foto real de fachada / logo + galería (hasta 3 fotos)',
-      'Botones a Instagram, Facebook y Sitio Web',
-      'Botón "Agendar contacto" (.vcf) y GPS directo',
-      'Insignia de Comercio Verificado ✔️',
-      'BONUS: Posicionamiento prioritario en DirectorioPY'
+      'Botones a Instagram, Facebook, Sitio Web y GPS directo',
+      'Insignia de Comercio Verificado ✔️ + posicionamiento prioritario'
     ],
     highlighted: false,
     ctaText: 'Activar con SIPAP (Gs. 67.000)'
@@ -1640,10 +1640,10 @@ export const PRICING_PLANS = [
     description: 'Tu Mini-Web completa + visibilidad destacada durante 3 meses a precio promocional.',
     features: [
       'Todo lo de Mini-Web Pro por 3 meses completos',
-      'Logo real, galería de fotos y enlaces a tus redes',
-      'Insignia de Comercio Verificado ✔️',
-      'BONUS: Posicionamiento prioritario en DirectorioPY',
-      'Soporte por WhatsApp para actualizar horarios o fotos',
+      'Catálogo / Menú con carrito a WhatsApp + Afiche QR imprimible',
+      'Logo real, galería de fotos, redes y cero competidores',
+      'Insignia de Comercio Verificado ✔️ + posicionamiento prioritario',
+      'Soporte por WhatsApp para actualizar precios, horarios o fotos',
       '🔥 Ahorrás Gs. 41.000 respecto al pago mensual'
     ],
     highlighted: true,

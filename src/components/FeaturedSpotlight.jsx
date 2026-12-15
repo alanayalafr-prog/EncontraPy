@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { CrownIcon, WhatsAppIcon, ShieldCheckIcon, MapPinIcon } from './Icons';
 import { formatWhatsAppNumber, getBusinessWhatsAppMessage } from '../utils/phoneUtils';
-import { getRepresentativeImage } from '../utils/businessUtils';
+import { getRepresentativeImage, getDistinctZone } from '../utils/businessUtils';
 import { trackWhatsAppClick } from '../utils/analyticsUtils';
 import { getHumanBusinessName, getMiniWebPath } from '../utils/slugUtils';
 import { getCleanBusinessDescription, isOptimizableImageUrl } from '../utils/seoData';
@@ -80,6 +80,7 @@ export default function FeaturedSpotlight({ businesses = [] }) {
           const defaultMessage = getBusinessWhatsAppMessage(business);
           const waUrl = `https://wa.me/${formatWhatsAppNumber(business.whatsappNumber)}?text=${encodeURIComponent(defaultMessage)}`;
           const photo = getRepresentativeImage(business);
+          const distinctZone = getDistinctZone(business);
 
           return (
             <article
@@ -120,10 +121,10 @@ export default function FeaturedSpotlight({ businesses = [] }) {
                   <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5 truncate">
                     <MapPinIcon className="w-3 h-3 text-blue-400 shrink-0" />
                     <span className="font-semibold text-slate-300">{business.cityName}</span>
-                    {business.zone && (
+                    {distinctZone && (
                       <>
                         <span>•</span>
-                        <span className="truncate">{business.zone}</span>
+                        <span className="truncate">{distinctZone}</span>
                       </>
                     )}
                   </div>

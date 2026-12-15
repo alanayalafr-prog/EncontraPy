@@ -13,7 +13,11 @@ import {
   getHumanBusinessName,
   getMiniWebUrl,
 } from '@/utils/slugUtils';
-import { getRepresentativeImage } from '@/utils/businessUtils';
+import {
+  getCompactWorkingHours,
+  getDistinctZone,
+  getRepresentativeImage,
+} from '@/utils/businessUtils';
 
 export const MIN_BUSINESSES_FOR_HUB_INDEX = 3;
 export const MIN_BUSINESSES_FOR_CROSS_HUB_INDEX = 5;
@@ -49,8 +53,13 @@ export function applyPlanExpiration(rawBusiness) {
     }
   }
   const cleanDesc = getCleanBusinessDescription(normalized);
-  if (normalized.description !== cleanDesc) {
-    normalized = { ...normalized, description: cleanDesc };
+  const representativeImg = getRepresentativeImage(normalized);
+  if (normalized.description !== cleanDesc || normalized.image !== representativeImg) {
+    normalized = {
+      ...normalized,
+      description: cleanDesc,
+      image: representativeImg,
+    };
   }
   return normalized;
 }
@@ -90,12 +99,13 @@ export function getCleanBusinessDescription(business) {
 
   const displayName = getHumanBusinessName(business.name);
   const city = business.cityName || 'Paraguay';
-  const zonePart = business.zone ? ` (${business.zone})` : '';
+  const distinctZone = getDistinctZone(business);
+  const zonePart = distinctZone ? ` (${distinctZone})` : '';
   const niche = business.niche || business.categoryLabel || 'comercio y servicios locales';
-  const rawHours = typeof business.workingHours === 'string' ? business.workingHours.trim() : '';
+  const compactHours = getCompactWorkingHours(business.workingHours);
   const hoursPart =
-    rawHours.length > 4 && rawHours.length <= 55 && !rawHours.includes('|')
-      ? ` Horarios: ${rawHours}.`
+    compactHours.length > 4 && compactHours.length <= 65
+      ? ` Horarios: ${compactHours}.`
       : '';
 
   return `${displayName} ofrece servicios de ${niche} en ${city}${zonePart}.${hoursPart} Consultá ubicación GPS y escribí directo por WhatsApp sin intermediarios.`;

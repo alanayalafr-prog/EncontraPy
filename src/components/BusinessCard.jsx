@@ -4,7 +4,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { WhatsAppIcon, MapPinIcon, ShieldCheckIcon, ClockIcon } from './Icons';
 import { formatWhatsAppNumber, getBusinessWhatsAppMessage } from '../utils/phoneUtils';
-import { isOpenNow, getRepresentativeImage, getTrustStatus, canUseWhatsApp } from '../utils/businessUtils';
+import {
+  isOpenNow,
+  getRepresentativeImage,
+  getTrustStatus,
+  canUseWhatsApp,
+  getDistinctZone,
+  getCompactWorkingHours,
+} from '../utils/businessUtils';
 import { trackWhatsAppClick } from '../utils/analyticsUtils';
 import { getHumanBusinessName, getMiniWebPath } from '../utils/slugUtils';
 import { getCleanBusinessDescription, isOptimizableImageUrl } from '../utils/seoData';
@@ -24,6 +31,8 @@ export default function BusinessCard({ business, preloadImage = false }) {
   const trust = getTrustStatus(business);
   const { isOpen } = isOpenNow(business.workingHours);
   const representativeImg = getRepresentativeImage(business);
+  const distinctZone = getDistinctZone(business);
+  const compactHours = getCompactWorkingHours(business.workingHours);
 
   const isPremium = trust.type === 'destacado';
   const isVerified = trust.type === 'verificado' || isPremium;
@@ -154,10 +163,10 @@ export default function BusinessCard({ business, preloadImage = false }) {
             <div className="flex items-center gap-1 truncate text-slate-300">
               <MapPinIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
               <span className="font-semibold text-white truncate">{business.cityName || 'Paraguay'}</span>
-              {business.zone && (
+              {distinctZone && (
                 <>
                   <span className="text-slate-500">•</span>
-                  <span className="truncate text-slate-400">{business.zone}</span>
+                  <span className="truncate text-slate-400">{distinctZone}</span>
                 </>
               )}
             </div>
@@ -183,7 +192,7 @@ export default function BusinessCard({ business, preloadImage = false }) {
           {/* Hours Info */}
           <div className="flex items-center gap-1.5 text-[11px] text-slate-400 pt-2 border-t border-[#27354D]/70">
             <ClockIcon className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="truncate">{business.workingHours || 'Horario a confirmar por WhatsApp'}</span>
+            <span className="truncate">{compactHours || 'Horario a confirmar por WhatsApp'}</span>
           </div>
         </div>
       </div>

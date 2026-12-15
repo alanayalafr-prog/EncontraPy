@@ -24,7 +24,15 @@ import {
   CopyIcon
 } from './Icons';
 import { formatWhatsAppNumber, getBusinessWhatsAppMessage } from '../utils/phoneUtils';
-import { isOpenNow, getRepresentativeImage, formatLocalReviewsRating, getTrustStatus, canUseWhatsApp } from '../utils/businessUtils';
+import {
+  isOpenNow,
+  getRepresentativeImage,
+  formatLocalReviewsRating,
+  getTrustStatus,
+  canUseWhatsApp,
+  getDistinctZone,
+  getCompactWorkingHours,
+} from '../utils/businessUtils';
 import { trackWhatsAppClick, trackProfileView } from '../utils/analyticsUtils';
 import { getMiniWebPath, getMiniWebUrl } from '../utils/slugUtils';
 
@@ -60,6 +68,8 @@ export default function BusinessDetailModal({ business, relatedBusinesses = [], 
   const trust = getTrustStatus(business);
   const ratingInfo = formatLocalReviewsRating(reviews);
   const { isOpen, label: openStatusLabel } = isOpenNow(business.workingHours);
+  const distinctZone = getDistinctZone(business);
+  const compactHours = getCompactWorkingHours(business.workingHours);
 
   const isProOrPremium = (business.plan === 'pro' || business.plan === 'premium') && business.isVerified;
   const isPremium = trust.type === 'destacado';
@@ -179,7 +189,7 @@ export default function BusinessDetailModal({ business, relatedBusinesses = [], 
               <div className="flex items-center gap-1 text-slate-200">
                 <MapPinIcon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                 <span className="font-semibold">{business.cityName || 'Paraguay'}</span>
-                {business.zone && <span>• {business.zone}</span>}
+                {distinctZone && <span>• {distinctZone}</span>}
               </div>
 
               {ratingInfo.hasReviews ? (
@@ -326,7 +336,7 @@ export default function BusinessDetailModal({ business, relatedBusinesses = [], 
                 )}
               </div>
               <p className="text-sm font-semibold text-white leading-snug">
-                {business.workingHours || 'Consultar horarios directamente por WhatsApp'}
+                {compactHours || 'Consultar horarios directamente por WhatsApp'}
               </p>
             </div>
 
