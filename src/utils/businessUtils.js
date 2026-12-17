@@ -526,3 +526,72 @@ export function isPaidPlan(business) {
 
 export const canUseWhatsApp = isPaidPlan;
 
+/**
+ * Grupos de sinónimos y variantes léxicas para que el buscador encuentre
+ * "Pizzería" al buscar "pizza", "Hamburguesería" al buscar "hamburguesa" o "burger", etc.
+ */
+const SEARCH_SYNONYM_GROUPS = [
+  ['pizza', 'pizzas', 'pizzeria', 'pizzerias', 'pizz'],
+  ['hamburguesa', 'hamburguesas', 'hamburgueseria', 'hamburgueserias', 'burger', 'burgers', 'burguer', 'burguers'],
+  ['lomito', 'lomitos', 'lomiteria', 'lomiterias'],
+  ['empanada', 'empanadas', 'empanaderia', 'rotiseria'],
+  ['cafe', 'cafes', 'cafeteria', 'cafeterias'],
+  ['pan', 'panaderia', 'panaderias', 'confiteria'],
+  ['helado', 'helados', 'heladeria', 'heladerias'],
+  ['asado', 'parrilla', 'parrillada', 'churrasco', 'churrasqueria'],
+  ['dentista', 'dentistas', 'odontologo', 'odontologa', 'odontologia', 'dental'],
+  ['plomero', 'plomeros', 'plomeria', 'fontanero'],
+  ['electricista', 'electricistas', 'electricidad', 'electromecanica'],
+  ['mecanico', 'mecanicos', 'mecanica', 'taller'],
+  ['barbero', 'barberos', 'barberia', 'barberias'],
+  ['peluquero', 'peluquera', 'peluqueria', 'peluquerias'],
+  ['veterinario', 'veterinaria', 'veterinarias', 'mascota', 'mascotas', 'pet'],
+  ['farmacia', 'farmacias', 'botica', 'remedio', 'remedios'],
+  ['aire', 'split', 'refrigeracion', 'climatizacion'],
+  ['cde', 'ciudad del este'],
+];
+
+function expandSearchToken(token) {
+  const expanded = new Set([token]);
+  for (const group of SEARCH_SYNONYM_GROUPS) {
+    if (group.some((term) => term === token || (token.length >= 4 && term.startsWith(token)))) {
+      for (const term of group) {
+        expanded.add(term);
+      }
+    }
+  }
+  return Array.from(expanded);
+}
+
+/**
+ * Evalúa si un comercio coincide con una búsqueda de usuario, ignorando tildes,
+ * soportando múltiples palabras y sinónimos comunes (ej. pizza <-> pizzería, hamburguesa <-> hamburguesería).
+ */
+export function matchesBusinessSearch(business, rawQuery) {
+  const normalizedQuery = normalizeForMatch(rawQuery);
+  if (!normalizedQuery) return true;
+
+  const haystack = normalizeForMatch(
+    [
+      business?.name,
+      business?.niche,
+      business?.categoryLabel,
+      business?.description,
+      business?.cityName,
+      business?.zone,
+      Array.isArray(business?.tags) ? business.tags.join(' ') : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  );
+
+  if (haystack.includes(normalizedQuery)) return true;
+
+  const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
+  return tokens.every((token) => {
+    const variants = expandSearchToken(token);
+    return variants.some((variant) => haystack.includes(variant));
+  });
+}
+
+

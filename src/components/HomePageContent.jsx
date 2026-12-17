@@ -9,7 +9,7 @@ import BusinessCard from './BusinessCard';
 import PricingSection from './PricingSection';
 import MapView from './MapView';
 import { CATEGORIES, CITIES } from '@/data/businesses';
-import { isOpenNow } from '@/utils/businessUtils';
+import { isOpenNow, matchesBusinessSearch } from '@/utils/businessUtils';
 import { getCategoryPath, getCityPath } from '@/utils/slugUtils';
 import { MIN_BUSINESSES_FOR_HUB_INDEX } from '@/utils/seoData';
 
@@ -132,18 +132,8 @@ export default function HomePageContent({ initialBusinesses = [] }) {
       if (selectedCity !== 'todas' && b.city !== selectedCity) return false;
       if (selectedCategory !== 'todos' && b.category !== selectedCategory && b.niche !== selectedCategory) return false;
 
-      if (searchQuery.trim() !== '') {
-        const query = searchQuery.toLowerCase().trim();
-        const matchesName = b.name?.toLowerCase().includes(query);
-        const matchesNiche = b.niche?.toLowerCase().includes(query);
-        const matchesCategory = b.categoryLabel?.toLowerCase().includes(query);
-        const matchesDesc = b.description?.toLowerCase().includes(query);
-        const matchesCity = b.cityName?.toLowerCase().includes(query);
-        const matchesTags = Array.isArray(b.tags) && b.tags.some((t) => t?.toLowerCase().includes(query));
-
-        if (!matchesName && !matchesNiche && !matchesCategory && !matchesDesc && !matchesCity && !matchesTags) {
-          return false;
-        }
+      if (searchQuery.trim() !== '' && !matchesBusinessSearch(b, searchQuery)) {
+        return false;
       }
       return true;
     });
