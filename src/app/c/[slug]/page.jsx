@@ -22,17 +22,28 @@ import {
   buildBusinessMetaDescription,
   buildBusinessTitle,
   buildLocalBusinessSchema,
+  fetchAllActiveBusinesses,
   getSocialOgImageMetadata,
   isDemoBusiness,
 } from '@/utils/seoData';
 import { CATEGORIES } from '@/data/businesses';
 
-// ISR real de 5 minutos bajo demanda en Vercel Edge (sin leer searchParams en el Server Component)
+// ISR real de 5 minutos con pre-renderizado de todas las Mini-Webs activas para que
+// WhatsApp/Meta reciban HIT instantáneo desde el Edge sin timeout en el primer envío.
 export const revalidate = 300;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
-  return [];
+  try {
+    const businesses = await fetchAllActiveBusinesses('id, name');
+    return businesses
+      .map((b) => getBusinessSlug(b))
+      .filter(Boolean)
+      .map((slug) => ({ slug }));
+  } catch (err) {
+    console.error('Error generating static params for /c/[slug]:', err);
+    return [];
+  }
 }
 
 const findBusinessBySlug = cache(async function findBusinessBySlug(slug) {

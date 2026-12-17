@@ -182,13 +182,13 @@ export function getSocialOgImageMetadata(imageSrc, alt = 'DirectorioPY') {
       parsed.searchParams.delete('auto');
       parsed.searchParams.set('fm', 'jpg');
       parsed.searchParams.set('fit', 'crop');
-      parsed.searchParams.set('w', '1200');
-      parsed.searchParams.set('h', '630');
-      parsed.searchParams.set('q', '80');
+      parsed.searchParams.set('w', '900');
+      parsed.searchParams.set('h', '473');
+      parsed.searchParams.set('q', '75');
       return {
         url: parsed.toString(),
-        width: 1200,
-        height: 630,
+        width: 900,
+        height: 473,
         type: 'image/jpeg',
         alt,
       };
