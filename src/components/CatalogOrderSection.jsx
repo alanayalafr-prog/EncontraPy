@@ -166,68 +166,92 @@ export default function CatalogOrderSection({
         </div>
       )}
 
-      {/* Lista de productos / servicios */}
-      <div className="space-y-2">
-        {visibleItems.map((item) => {
-          const qty = quantities[item.id] || 0;
-          return (
-            <div
-              key={item.id}
-              className={`p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
-                qty > 0
-                  ? 'bg-emerald-950/25 border-emerald-500/45'
-                  : 'bg-[#0B1120] border-[#27354D]/80'
-              }`}
-            >
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <h3 className="text-xs sm:text-sm font-bold text-white leading-snug">
-                    {item.name}
-                  </h3>
-                </div>
-                {item.description && (
-                  <p className="text-[11px] text-slate-400 leading-snug line-clamp-2">
-                    {item.description}
-                  </p>
-                )}
-                <p className="text-xs font-extrabold text-amber-400 pt-0.5">
-                  {formatGuaranies(item.price)}
-                </p>
-              </div>
+      {/* Lista de productos / servicios agrupada por categoría con subtítulos */}
+      <div className="space-y-4">
+        {(activeCategory === 'Todas' ? categories : [activeCategory]).map((catName) => {
+          const groupItems = visibleItems.filter(
+            (item) => (item.category || 'Destacados') === catName
+          );
+          if (groupItems.length === 0) return null;
 
-              {/* Controles de cantidad */}
-              <div className="shrink-0">
-                {qty === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => updateQty(item.id, 1)}
-                    className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-blue-200 text-xs font-bold cursor-pointer transition-colors"
-                  >
-                    + Agregar
-                  </button>
-                ) : (
-                  <div className="inline-flex items-center gap-1.5 bg-[#151F32] border border-emerald-500/50 rounded-xl p-1">
-                    <button
-                      type="button"
-                      onClick={() => updateQty(item.id, -1)}
-                      aria-label={`Quitar ${item.name}`}
-                      className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black text-sm flex items-center justify-center cursor-pointer"
+          return (
+            <div key={catName} className="space-y-2">
+              {categories.length > 1 && (
+                <div className="flex items-center justify-between gap-2 pt-1 pb-1 border-b border-[#27354D]/80">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                    {catName}
+                  </h3>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {groupItems.length} {groupItems.length === 1 ? 'opción' : 'opciones'}
+                  </span>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {groupItems.map((item) => {
+                  const qty = quantities[item.id] || 0;
+                  return (
+                    <div
+                      key={item.id}
+                      className={`p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
+                        qty > 0
+                          ? 'bg-emerald-950/25 border-emerald-500/45'
+                          : 'bg-[#0B1120] border-[#27354D]/80'
+                      }`}
                     >
-                      −
-                    </button>
-                    <span className="min-w-[20px] text-center text-xs font-black text-emerald-300">
-                      {qty}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => updateQty(item.id, 1)}
-                      aria-label={`Sumar ${item.name}`}
-                      className="w-7 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center justify-center cursor-pointer"
-                    >
-                      +
-                    </button>
-                  </div>
-                )}
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="text-xs sm:text-sm font-bold text-white leading-snug">
+                            {item.name}
+                          </h4>
+                        </div>
+                        {item.description && (
+                          <p className="text-[11px] text-slate-400 leading-snug line-clamp-2">
+                            {item.description}
+                          </p>
+                        )}
+                        <p className="text-xs font-extrabold text-amber-400 pt-0.5">
+                          {formatGuaranies(item.price)}
+                        </p>
+                      </div>
+
+                      {/* Controles de cantidad */}
+                      <div className="shrink-0">
+                        {qty === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => updateQty(item.id, 1)}
+                            className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-blue-200 text-xs font-bold cursor-pointer transition-colors"
+                          >
+                            + Agregar
+                          </button>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5 bg-[#151F32] border border-emerald-500/50 rounded-xl p-1">
+                            <button
+                              type="button"
+                              onClick={() => updateQty(item.id, -1)}
+                              aria-label={`Quitar ${item.name}`}
+                              className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black text-sm flex items-center justify-center cursor-pointer"
+                            >
+                              −
+                            </button>
+                            <span className="min-w-[20px] text-center text-xs font-black text-emerald-300">
+                              {qty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateQty(item.id, 1)}
+                              aria-label={`Sumar ${item.name}`}
+                              className="w-7 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center justify-center cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );
