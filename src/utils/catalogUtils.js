@@ -20,13 +20,13 @@ export function formatGuaranies(amount) {
 }
 
 /**
- * Limpia y valida una lista de ítems del catálogo (máximo 60 productos/servicios).
+ * Limpia y valida una lista de ítems del catálogo (máximo 150 productos/servicios).
  */
 export function sanitizeCatalogItems(rawItems) {
   if (!Array.isArray(rawItems)) return [];
 
   const cleaned = [];
-  for (let i = 0; i < rawItems.length && cleaned.length < 60; i += 1) {
+  for (let i = 0; i < rawItems.length && cleaned.length < 150; i += 1) {
     const item = rawItems[i];
     if (!item || typeof item !== 'object') continue;
     const name = String(item.name || '').trim().slice(0, 80);
