@@ -1,4 +1,6 @@
 import { cache } from 'react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { supabase } from '@/config/supabase';
 import { notFound, permanentRedirect } from 'next/navigation';
 import MiniWebClient from '@/components/MiniWebClient';
@@ -92,7 +94,33 @@ export async function generateMetadata({ params }) {
     };
   }
 
-  const business = applyPlanExpiration(rawBusiness);
+  let business = applyPlanExpiration(rawBusiness);
+
+  // Si el comercio usa fotos locales en /images/comercios/<carpeta>/ y no tiene galería cargada en BD,
+  // detecta automáticamente todas las imágenes de esa carpeta para mostrarlas en la galería.
+  if (
+    (!Array.isArray(business.gallery) || business.gallery.length === 0) &&
+    typeof business.image === 'string' &&
+    business.image.startsWith('/images/comercios/')
+  ) {
+    try {
+      const folderRel = path.posix.dirname(business.image);
+      const folderAbs = path.join(process.cwd(), 'public', ...folderRel.split('/').filter(Boolean));
+      if (fs.existsSync(folderAbs)) {
+        const files = fs
+          .readdirSync(folderAbs)
+          .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+          .sort()
+          .map((f) => `${folderRel}/${f}`);
+        if (files.length > 1) {
+          const ordered = [business.image, ...files.filter((f) => f !== business.image)];
+          business = { ...business, gallery: ordered };
+        }
+      }
+    } catch {
+      // Silencioso si no hay acceso al FS
+    }
+  }
   const displayName = getHumanBusinessName(business.name);
   const city = business.cityName || 'Paraguay';
   const ogImage = getSocialOgImageMetadata(
@@ -141,7 +169,33 @@ export default async function MiniWebPage({ params }) {
     permanentRedirect(getMiniWebPath(rawBusiness));
   }
 
-  const business = applyPlanExpiration(rawBusiness);
+  let business = applyPlanExpiration(rawBusiness);
+
+  // Si el comercio usa fotos locales en /images/comercios/<carpeta>/ y no tiene galería cargada en BD,
+  // detecta automáticamente todas las imágenes de esa carpeta para mostrarlas en la galería.
+  if (
+    (!Array.isArray(business.gallery) || business.gallery.length === 0) &&
+    typeof business.image === 'string' &&
+    business.image.startsWith('/images/comercios/')
+  ) {
+    try {
+      const folderRel = path.posix.dirname(business.image);
+      const folderAbs = path.join(process.cwd(), 'public', ...folderRel.split('/').filter(Boolean));
+      if (fs.existsSync(folderAbs)) {
+        const files = fs
+          .readdirSync(folderAbs)
+          .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+          .sort()
+          .map((f) => `${folderRel}/${f}`);
+        if (files.length > 1) {
+          const ordered = [business.image, ...files.filter((f) => f !== business.image)];
+          business = { ...business, gallery: ordered };
+        }
+      }
+    } catch {
+      // Silencioso si no hay acceso al FS
+    }
+  }
 
   // Consultas paralelas: reseñas y validación de hub de ciudad (sin listar competidores en la Mini-Web)
   const categoryFilter = business.category || 'oficios';
