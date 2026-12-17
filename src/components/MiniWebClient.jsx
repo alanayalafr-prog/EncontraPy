@@ -44,11 +44,13 @@ export default function MiniWebClient({
   categoryLabel = 'Comercios',
   categoryHref = '/',
   cityHref = null,
-  isSample = false,
-  isCatalogDemo = false,
+  isSample: initialIsSample = false,
+  isCatalogDemo: initialIsCatalogDemo = false,
 }) {
   const defaultPhoto = getRepresentativeImage(business);
   const [activeImage, setActiveImage] = useState(defaultPhoto);
+  const [isSample, setIsSample] = useState(initialIsSample);
+  const [isCatalogDemo, setIsCatalogDemo] = useState(initialIsCatalogDemo);
   const [copiedLink, setCopiedLink] = useState(false);
   const [savedContact, setSavedContact] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
@@ -60,6 +62,22 @@ export default function MiniWebClient({
   const [reviewSuccess, setReviewSuccess] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const [localReviews, setLocalReviews] = useState(reviews);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const sampleFromQuery =
+        params.get('muestra') === '1' ||
+        params.get('muestra') === 'true' ||
+        params.get('preview') === '1';
+      const catalogDemoFromQuery =
+        params.get('catalogo') === 'demo' ||
+        params.get('catalogo') === '1' ||
+        sampleFromQuery;
+      if (sampleFromQuery) setIsSample(true);
+      if (catalogDemoFromQuery) setIsCatalogDemo(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (business?.id) {

@@ -112,18 +112,20 @@ export function getCleanBusinessDescription(business) {
 }
 
 /**
- * Construye una meta description SEO de ~130–155 caracteres para fichas /c/[slug].
+ * Construye una meta description SEO de ~130–155 caracteres en una sola línea para fichas /c/[slug].
  */
 export function buildBusinessMetaDescription(business) {
   const displayName = getHumanBusinessName(business?.name);
   const city = business?.cityName || 'Paraguay';
   const niche = business?.niche || business?.categoryLabel || 'servicios locales';
-  const clean = getCleanBusinessDescription(business);
+  const clean = getCleanBusinessDescription(business).replace(/\s+/g, ' ').trim();
 
   let text = clean;
   if (text.length < 110) {
     text = `${displayName} en ${city} (${niche}). ${clean} Horarios, mapa GPS y WhatsApp directo.`;
   }
+
+  text = text.replace(/\s+/g, ' ').trim();
 
   if (text.length > 158) {
     text = `${text.slice(0, 155).replace(/\s+\S*$/, '')}...`;
@@ -164,6 +166,67 @@ export function getAbsoluteImageUrl(imageSrc) {
     return `${SITE_URL}${imageSrc}`;
   }
   return `${SITE_URL}/og-image.jpg`;
+}
+
+/**
+ * Devuelve un objeto de imagen Open Graph compatible con WhatsApp/Meta:
+ * - Para Unsplash, fuerza fm=jpg y 1200x630 (evita que auto=format devuelva image/avif, no soportado por WhatsApp).
+ * - Para /og-image.jpg, declara 1200x630 y image/jpeg.
+ */
+export function getSocialOgImageMetadata(imageSrc, alt = 'DirectorioPY') {
+  const absoluteUrl = getAbsoluteImageUrl(imageSrc);
+
+  try {
+    const parsed = new URL(absoluteUrl);
+    if (parsed.hostname === 'images.unsplash.com') {
+      parsed.searchParams.delete('auto');
+      parsed.searchParams.set('fm', 'jpg');
+      parsed.searchParams.set('fit', 'crop');
+      parsed.searchParams.set('w', '1200');
+      parsed.searchParams.set('h', '630');
+      parsed.searchParams.set('q', '80');
+      return {
+        url: parsed.toString(),
+        width: 1200,
+        height: 630,
+        type: 'image/jpeg',
+        alt,
+      };
+    }
+
+    if (parsed.pathname === '/og-image.jpg') {
+      return {
+        url: absoluteUrl,
+        width: 1200,
+        height: 630,
+        type: 'image/jpeg',
+        alt,
+      };
+    }
+
+    const lowerPath = parsed.pathname.toLowerCase();
+    const mimeType = lowerPath.endsWith('.png')
+      ? 'image/png'
+      : lowerPath.endsWith('.webp')
+        ? 'image/webp'
+        : lowerPath.endsWith('.jpg') || lowerPath.endsWith('.jpeg')
+          ? 'image/jpeg'
+          : undefined;
+
+    return {
+      url: absoluteUrl,
+      ...(mimeType ? { type: mimeType } : {}),
+      alt,
+    };
+  } catch {
+    return {
+      url: `${SITE_URL}/og-image.jpg`,
+      width: 1200,
+      height: 630,
+      type: 'image/jpeg',
+      alt,
+    };
+  }
 }
 
 /**

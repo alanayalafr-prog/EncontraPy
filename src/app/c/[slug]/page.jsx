@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { supabase } from '@/config/supabase';
 import { notFound, permanentRedirect } from 'next/navigation';
 import MiniWebClient from '@/components/MiniWebClient';
@@ -21,31 +22,20 @@ import {
   buildBusinessMetaDescription,
   buildBusinessTitle,
   buildLocalBusinessSchema,
-  getAbsoluteImageUrl,
+  getSocialOgImageMetadata,
   isDemoBusiness,
 } from '@/utils/seoData';
 import { CATEGORIES } from '@/data/businesses';
 
-// ISR de 5 minutos para mejor TTFB y Core Web Vitals
+// ISR real de 5 minutos bajo demanda en Vercel Edge (sin leer searchParams en el Server Component)
 export const revalidate = 300;
+export const dynamicParams = true;
 
-function isSampleMode(searchParams) {
-  return (
-    searchParams?.muestra === '1' ||
-    searchParams?.muestra === 'true' ||
-    searchParams?.preview === '1'
-  );
+export async function generateStaticParams() {
+  return [];
 }
 
-function isCatalogDemoMode(searchParams) {
-  return (
-    searchParams?.catalogo === 'demo' ||
-    searchParams?.catalogo === '1' ||
-    isSampleMode(searchParams)
-  );
-}
-
-async function findBusinessBySlug(slug) {
+const findBusinessBySlug = cache(async function findBusinessBySlug(slug) {
   const extractedId = extractIdFromSlug(slug);
 
   if (extractedId) {
@@ -77,13 +67,10 @@ async function findBusinessBySlug(slug) {
   }
 
   return null;
-}
+});
 
-export async function generateMetadata({ params, searchParams }) {
+export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const resolvedSearchParams = await searchParams;
-  const isSample = isSampleMode(resolvedSearchParams);
-  const isCatalogDemo = isCatalogDemoMode(resolvedSearchParams);
   const rawBusiness = await findBusinessBySlug(slug);
 
   if (!rawBusiness) {
@@ -97,7 +84,10 @@ export async function generateMetadata({ params, searchParams }) {
   const business = applyPlanExpiration(rawBusiness);
   const displayName = getHumanBusinessName(business.name);
   const city = business.cityName || 'Paraguay';
-  const coverImage = getAbsoluteImageUrl(getRepresentativeImage(business));
+  const ogImage = getSocialOgImageMetadata(
+    getRepresentativeImage(business),
+    `${displayName} en ${city}`
+  );
   const canonicalUrl = getMiniWebUrl(business);
   const seoTitle = buildBusinessTitle(business);
   const seoDescription = buildBusinessMetaDescription(business);
@@ -108,18 +98,12 @@ export async function generateMetadata({ params, searchParams }) {
     alternates: {
       canonical: canonicalUrl,
     },
-    ...(isSample || isCatalogDemo ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: `${displayName} — ${city} | DirectorioPY`,
       description: seoDescription,
       url: canonicalUrl,
       siteName: 'DirectorioPY',
-      images: [
-        {
-          url: coverImage,
-          alt: `${displayName} en ${city}`,
-        },
-      ],
+      images: [ogImage],
       locale: 'es_PY',
       type: 'website',
     },
@@ -127,16 +111,13 @@ export async function generateMetadata({ params, searchParams }) {
       card: 'summary_large_image',
       title: `${displayName} — ${city}`,
       description: seoDescription,
-      images: [coverImage],
+      images: [ogImage.url],
     },
   };
 }
 
-export default async function MiniWebPage({ params, searchParams }) {
+export default async function MiniWebPage({ params }) {
   const { slug } = await params;
-  const resolvedSearchParams = await searchParams;
-  const isSample = isSampleMode(resolvedSearchParams);
-  const isCatalogDemo = isCatalogDemoMode(resolvedSearchParams);
 
   const rawBusiness = await findBusinessBySlug(slug);
   if (!rawBusiness) {
@@ -146,7 +127,7 @@ export default async function MiniWebPage({ params, searchParams }) {
   // Redirección permanente 308 si el slug no coincide con el slug canónico (ej. /c/467)
   const canonicalSlug = getBusinessSlug(rawBusiness);
   if (canonicalSlug && slug !== canonicalSlug) {
-    permanentRedirect(getMiniWebPath(rawBusiness, { isSample }));
+    permanentRedirect(getMiniWebPath(rawBusiness));
   }
 
   const business = applyPlanExpiration(rawBusiness);
@@ -217,8 +198,6 @@ export default async function MiniWebPage({ params, searchParams }) {
         categoryLabel={categoryLabel}
         categoryHref={categoryHref}
         cityHref={cityHref}
-        isSample={isSample}
-        isCatalogDemo={isCatalogDemo}
       />
     </>
   );

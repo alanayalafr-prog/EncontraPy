@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // Garantiza metadata bloqueante en <head> para WhatsApp, Meta (incluyendo meta-externalfetcher) y crawlers sociales
+  htmlLimitedBots:
+    /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|meta-externalagent|meta-externalfetcher|MetaInspector|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|Instagram|SkypeUriPreview|Yeti|googleweblight/i,
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [
