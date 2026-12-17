@@ -179,16 +179,26 @@ export function getSocialOgImageMetadata(imageSrc, alt = 'DirectorioPY') {
   try {
     const parsed = new URL(absoluteUrl);
     if (parsed.hostname === 'images.unsplash.com') {
+      const photoMatch = parsed.pathname.match(/^\/(photo-[a-zA-Z0-9-]+)$/);
+      if (photoMatch) {
+        return {
+          url: `${SITE_URL}/og/u/${photoMatch[1]}.jpg`,
+          width: 800,
+          height: 420,
+          type: 'image/jpeg',
+          alt,
+        };
+      }
       parsed.searchParams.delete('auto');
       parsed.searchParams.set('fm', 'jpg');
       parsed.searchParams.set('fit', 'crop');
-      parsed.searchParams.set('w', '900');
-      parsed.searchParams.set('h', '473');
-      parsed.searchParams.set('q', '75');
+      parsed.searchParams.set('w', '800');
+      parsed.searchParams.set('h', '420');
+      parsed.searchParams.set('q', '70');
       return {
         url: parsed.toString(),
-        width: 900,
-        height: 473,
+        width: 800,
+        height: 420,
         type: 'image/jpeg',
         alt,
       };
