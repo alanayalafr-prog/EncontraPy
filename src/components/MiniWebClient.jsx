@@ -49,6 +49,8 @@ export default function MiniWebClient({
 }) {
   const defaultPhoto = getRepresentativeImage(business);
   const [activeImage, setActiveImage] = useState(defaultPhoto);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [lightboxZoomed, setLightboxZoomed] = useState(false);
   const [isSample, setIsSample] = useState(initialIsSample);
   const [isCatalogDemo, setIsCatalogDemo] = useState(initialIsCatalogDemo);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -115,6 +117,39 @@ export default function MiniWebClient({
     Array.isArray(business.gallery) && business.gallery.length > 0
       ? business.gallery
       : [defaultPhoto];
+
+  const openLightbox = (idx) => {
+    const safeIdx = Math.max(0, Math.min(galleryImages.length - 1, idx));
+    setActiveImage(galleryImages[safeIdx]);
+    setLightboxZoomed(false);
+    setLightboxIndex(safeIdx);
+  };
+
+  const closeLightbox = () => {
+    setLightboxIndex(null);
+    setLightboxZoomed(false);
+  };
+
+  const stepLightbox = (delta) => {
+    setLightboxIndex((prev) => {
+      if (prev === null) return null;
+      const next = (prev + delta + galleryImages.length) % galleryImages.length;
+      setActiveImage(galleryImages[next]);
+      setLightboxZoomed(false);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (lightboxIndex === null) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') closeLightbox();
+      else if (e.key === 'ArrowRight' && galleryImages.length > 1) stepLightbox(1);
+      else if (e.key === 'ArrowLeft' && galleryImages.length > 1) stepLightbox(-1);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, galleryImages.length]);
 
   const tags = Array.isArray(business.tags)
     ? business.tags.filter((t) => typeof t === 'string' && t.trim().length > 1).slice(0, 8)
@@ -289,16 +324,23 @@ export default function MiniWebClient({
         <div className="bg-[#0B1120] sm:rounded-3xl sm:border sm:border-[#27354D] sm:shadow-2xl overflow-hidden">
           {/* 1. PORTADA + IDENTIDAD */}
           <div className="relative h-56 sm:h-64 w-full bg-slate-900 overflow-hidden">
-            <Image
-              src={activeImage}
-              alt={`${displayName} — ${categoryLabel} en ${business.cityName || 'Paraguay'}`}
-              fill
-              preload={true}
-              sizes="(max-width: 640px) 100vw, 512px"
-              className="object-cover"
-              unoptimized={!isOptimizableImageUrl(activeImage)}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/45 to-black/25" />
+            <button
+              type="button"
+              onClick={() => openLightbox(Math.max(0, galleryImages.indexOf(activeImage)))}
+              aria-label={`Ampliar foto de ${displayName}`}
+              className="absolute inset-0 w-full h-full cursor-zoom-in block"
+            >
+              <Image
+                src={activeImage}
+                alt={`${displayName} — ${categoryLabel} en ${business.cityName || 'Paraguay'}`}
+                fill
+                preload={true}
+                sizes="(max-width: 640px) 100vw, 512px"
+                className="object-cover"
+                unoptimized={!isOptimizableImageUrl(activeImage)}
+              />
+            </button>
+            <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-[#0B1120] via-[#0B1120]/45 to-black/25" />
 
             <button
               onClick={handleShare}
@@ -553,11 +595,13 @@ export default function MiniWebClient({
                   {galleryImages.map((img, idx) => (
                     <button
                       key={idx}
-                      onClick={() => setActiveImage(img)}
-                      className={`relative w-24 h-18 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                      type="button"
+                      onClick={() => openLightbox(idx)}
+                      aria-label={`Ampliar foto ${idx + 1} de ${displayName}`}
+                      className={`relative w-24 h-18 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-zoom-in ${
                         activeImage === img
                           ? 'border-amber-400 scale-[1.03]'
-                          : 'border-slate-700 opacity-75 hover:opacity-100'
+                          : 'border-slate-700 opacity-85 hover:opacity-100'
                       }`}
                     >
                       <Image
@@ -877,6 +921,109 @@ export default function MiniWebClient({
           </a>
         </div>
       )}
+      {/* Modal Lightbox para ampliar fotos y cartas de menú */}
+      {lightboxIndex !== null && galleryImages[lightboxIndex] && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Foto ampliada de ${displayName}`}
+          className="fixed inset-0 z-50 bg-black/95 backdrop-blur-sm flex flex-col"
+          onClick={closeLightbox}
+        >
+          {/* Barra superior */}
+          <div
+            className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-xs font-bold text-slate-200">
+              {lightboxIndex + 1} / {galleryImages.length} · {displayName}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setLightboxZoomed((z) => !z)}
+                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold cursor-pointer transition-colors"
+              >
+                {lightboxZoomed ? 'Ajustar' : '🔍 Zoom 2x'}
+              </button>
+              <button
+                type="button"
+                onClick={closeLightbox}
+                aria-label="Cerrar imagen ampliada"
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white text-base font-black flex items-center justify-center cursor-pointer transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          {/* Contenedor central desplazable cuando está con zoom */}
+          <div
+            className={`relative flex-1 flex items-center justify-center p-3 sm:p-6 ${
+              lightboxZoomed ? 'overflow-auto items-start justify-start' : 'overflow-hidden'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={galleryImages[lightboxIndex]}
+              alt={`${displayName} foto ${lightboxIndex + 1}`}
+              onClick={() => setLightboxZoomed((z) => !z)}
+              className={`rounded-xl shadow-2xl transition-all select-none ${
+                lightboxZoomed
+                  ? 'w-[185vw] sm:w-[1400px] max-w-none h-auto cursor-zoom-out'
+                  : 'max-h-full max-w-full object-contain cursor-zoom-in'
+              }`}
+            />
+
+            {galleryImages.length > 1 && !lightboxZoomed && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => stepLightbox(-1)}
+                  aria-label="Foto anterior"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 text-white text-2xl font-bold flex items-center justify-center cursor-pointer"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepLightbox(1)}
+                  aria-label="Foto siguiente"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 hover:bg-black/90 border border-white/20 text-white text-2xl font-bold flex items-center justify-center cursor-pointer"
+                >
+                  ›
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Miniaturas inferiores */}
+          {galleryImages.length > 1 && (
+            <div
+              className="flex items-center justify-center gap-2 px-4 py-3 border-t border-white/10 shrink-0 overflow-x-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {galleryImages.map((img, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => openLightbox(idx)}
+                  className={`relative w-14 h-14 rounded-lg overflow-hidden shrink-0 border-2 cursor-pointer transition-all ${
+                    idx === lightboxIndex ? 'border-amber-400 scale-105' : 'border-white/20 opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={img}
+                    alt={`${displayName} miniatura ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Modal de Afiche QR Imprimible */}
       <QrPosterModal
         isOpen={showQrModal}
