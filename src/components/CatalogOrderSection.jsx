@@ -43,6 +43,13 @@ export default function CatalogOrderSection({
   }, [items]);
 
   const [activeCategory, setActiveCategory] = useState('Todas');
+  // Si hay varias categorías y muchos ítems, arrancan contraídas para que la página no sea eterna al cargar
+  const [expandedCategories, setExpandedCategories] = useState(() => {
+    if (categories.length <= 1 || items.length <= 10) {
+      return Object.fromEntries(categories.map((cat) => [cat, true]));
+    }
+    return {};
+  });
   const [quantities, setQuantities] = useState({});
   const [deliveryMode, setDeliveryMode] = useState(modeConfig.deliveryOptions[0]?.id || 'Delivery');
   const [paymentMethod, setPaymentMethod] = useState('Transferencia SIPAP');
@@ -52,6 +59,36 @@ export default function CatalogOrderSection({
   const [showCheckout, setShowCheckout] = useState(false);
 
   if (items.length === 0) return null;
+
+  const isCategoryExpanded = (catName) => {
+    if (categories.length <= 1 || activeCategory !== 'Todas') return true;
+    return Boolean(expandedCategories[catName]);
+  };
+
+  const toggleCategory = (catName) => {
+    setExpandedCategories((prev) => ({
+      ...prev,
+      [catName]: !prev[catName],
+    }));
+  };
+
+  const allExpanded =
+    categories.length > 0 && categories.every((cat) => Boolean(expandedCategories[cat]));
+
+  const toggleAllCategories = () => {
+    if (allExpanded) {
+      setExpandedCategories({});
+    } else {
+      setExpandedCategories(Object.fromEntries(categories.map((cat) => [cat, true])));
+    }
+  };
+
+  const handleSelectCategoryTab = (cat) => {
+    setActiveCategory(cat);
+    if (cat !== 'Todas') {
+      setExpandedCategories((prev) => ({ ...prev, [cat]: true }));
+    }
+  };
 
   const visibleItems =
     activeCategory === 'Todas'
@@ -168,111 +205,188 @@ export default function CatalogOrderSection({
 
       {/* Pestañas por categoría */}
       {categories.length > 1 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {['Todas', ...categories].map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setActiveCategory(cat)}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer border ${
-                activeCategory === cat
-                  ? 'bg-blue-600 text-white border-blue-500'
-                  : 'bg-[#0B1120] text-slate-300 border-[#27354D] hover:border-slate-500'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            {['Todas', ...categories].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => handleSelectCategoryTab(cat)}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer border ${
+                  activeCategory === cat
+                    ? 'bg-blue-600 text-white border-blue-500'
+                    : 'bg-[#0B1120] text-slate-300 border-[#27354D] hover:border-slate-500'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {activeCategory === 'Todas' && (
+            <div className="flex items-center justify-between text-[11px] text-slate-400 px-0.5">
+              <span>Tocá una sección para ver las opciones</span>
+              <button
+                type="button"
+                onClick={toggleAllCategories}
+                className="font-bold text-blue-300 hover:text-blue-200 transition-colors cursor-pointer"
+              >
+                {allExpanded ? 'Contraer todo' : 'Desplegar todo'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Lista de productos / servicios agrupada por categoría con subtítulos */}
-      <div className="space-y-4">
+      {/* Lista de productos / servicios agrupada por categoría desplegable */}
+      <div className="space-y-2.5">
         {(activeCategory === 'Todas' ? categories : [activeCategory]).map((catName) => {
           const groupItems = visibleItems.filter(
             (item) => (item.category || 'Destacados') === catName
           );
           if (groupItems.length === 0) return null;
 
+          const isExpanded = isCategoryExpanded(catName);
+          const groupSelectedCount = groupItems.reduce(
+            (acc, item) => acc + (quantities[item.id] || 0),
+            0
+          );
+          const isAccordion = categories.length > 1 && activeCategory === 'Todas';
+
           return (
-            <div key={catName} className="space-y-2">
-              {categories.length > 1 && (
-                <div className="flex items-center justify-between gap-2 pt-1 pb-1 border-b border-[#27354D]/80">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
-                    {catName}
-                  </h3>
-                  <span className="text-[10px] font-semibold text-slate-400">
-                    {groupItems.length} {groupItems.length === 1 ? 'opción' : 'opciones'}
-                  </span>
-                </div>
+            <div
+              key={catName}
+              className={
+                isAccordion
+                  ? 'rounded-xl bg-[#0B1120]/70 border border-[#27354D]/90 overflow-hidden'
+                  : 'space-y-2'
+              }
+            >
+              {isAccordion ? (
+                <button
+                  type="button"
+                  onClick={() => toggleCategory(catName)}
+                  aria-expanded={isExpanded}
+                  className="w-full flex items-center justify-between gap-2 px-3.5 py-3 text-left hover:bg-[#1A263C]/70 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-amber-300 truncate">
+                      {catName}
+                    </h3>
+                    <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                      ({groupItems.length} {groupItems.length === 1 ? 'opción' : 'opciones'})
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {groupSelectedCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-extrabold">
+                        {groupSelectedCount} {groupSelectedCount === 1 ? 'elegido' : 'elegidos'}
+                      </span>
+                    )}
+                    <svg
+                      className={`w-4 h-4 text-slate-300 transition-transform duration-200 ${
+                        isExpanded ? 'rotate-180 text-amber-300' : ''
+                      }`}
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </div>
+                </button>
+              ) : (
+                categories.length > 1 && (
+                  <div className="flex items-center justify-between gap-2 pt-1 pb-1 border-b border-[#27354D]/80">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                      {catName}
+                    </h3>
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      {groupItems.length} {groupItems.length === 1 ? 'opción' : 'opciones'}
+                    </span>
+                  </div>
+                )
               )}
 
-              <div className="space-y-2">
-                {groupItems.map((item) => {
-                  const qty = quantities[item.id] || 0;
-                  return (
-                    <div
-                      key={item.id}
-                      className={`p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
-                        qty > 0
-                          ? 'bg-emerald-950/25 border-emerald-500/45'
-                          : 'bg-[#0B1120] border-[#27354D]/80'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h4 className="text-xs sm:text-sm font-bold text-white leading-snug">
-                            {item.name}
-                          </h4>
-                        </div>
-                        {item.description && (
-                          <p className="text-[11px] text-slate-400 leading-snug line-clamp-2">
-                            {item.description}
+              {isExpanded && (
+                <div
+                  className={
+                    isAccordion
+                      ? 'space-y-2 px-2.5 pb-2.5 pt-1 border-t border-[#27354D]/70'
+                      : 'space-y-2'
+                  }
+                >
+                  {groupItems.map((item) => {
+                    const qty = quantities[item.id] || 0;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`p-3 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
+                          qty > 0
+                            ? 'bg-emerald-950/25 border-emerald-500/45'
+                            : 'bg-[#0B1120] border-[#27354D]/80'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h4 className="text-xs sm:text-sm font-bold text-white leading-snug">
+                              {item.name}
+                            </h4>
+                          </div>
+                          {item.description && (
+                            <p className="text-[11px] text-slate-400 leading-snug line-clamp-2">
+                              {item.description}
+                            </p>
+                          )}
+                          <p className="text-xs font-extrabold text-amber-400 pt-0.5">
+                            {formatGuaranies(item.price)}
                           </p>
-                        )}
-                        <p className="text-xs font-extrabold text-amber-400 pt-0.5">
-                          {formatGuaranies(item.price)}
-                        </p>
-                      </div>
+                        </div>
 
-                      {/* Controles de cantidad */}
-                      <div className="shrink-0">
-                        {qty === 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => updateQty(item.id, 1)}
-                            className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-blue-200 text-xs font-bold cursor-pointer transition-colors"
-                          >
-                            + Agregar
-                          </button>
-                        ) : (
-                          <div className="inline-flex items-center gap-1.5 bg-[#151F32] border border-emerald-500/50 rounded-xl p-1">
-                            <button
-                              type="button"
-                              onClick={() => updateQty(item.id, -1)}
-                              aria-label={`Quitar ${item.name}`}
-                              className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black text-sm flex items-center justify-center cursor-pointer"
-                            >
-                              −
-                            </button>
-                            <span className="min-w-[20px] text-center text-xs font-black text-emerald-300">
-                              {qty}
-                            </span>
+                        {/* Controles de cantidad */}
+                        <div className="shrink-0">
+                          {qty === 0 ? (
                             <button
                               type="button"
                               onClick={() => updateQty(item.id, 1)}
-                              aria-label={`Sumar ${item.name}`}
-                              className="w-7 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center justify-center cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-blue-200 text-xs font-bold cursor-pointer transition-colors"
                             >
-                              +
+                              + Agregar
                             </button>
-                          </div>
-                        )}
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5 bg-[#151F32] border border-emerald-500/50 rounded-xl p-1">
+                              <button
+                                type="button"
+                                onClick={() => updateQty(item.id, -1)}
+                                aria-label={`Quitar ${item.name}`}
+                                className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black text-sm flex items-center justify-center cursor-pointer"
+                              >
+                                −
+                              </button>
+                              <span className="min-w-[20px] text-center text-xs font-black text-emerald-300">
+                                {qty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => updateQty(item.id, 1)}
+                                aria-label={`Sumar ${item.name}`}
+                                className="w-7 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm flex items-center justify-center cursor-pointer"
+                              >
+                                +
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
