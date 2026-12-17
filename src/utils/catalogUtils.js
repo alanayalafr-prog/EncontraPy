@@ -76,7 +76,7 @@ export function getCatalogModeConfig(business) {
       sectionTitle: 'Menú y Pedidos Directos',
       actionVerb: 'Enviar pedido por WhatsApp',
       orderNoun: 'pedido',
-      subtitle: 'Armá tu pedido acá y mandalo listo por WhatsApp sin comisiones.',
+      subtitle: 'Armá tu pedido acá y mandalo listo por WhatsApp.',
       deliveryOptions: [
         { id: 'Delivery', label: 'Delivery' },
         { id: 'Retiro en local', label: 'Retiro en local' },
